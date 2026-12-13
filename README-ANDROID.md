@@ -72,8 +72,10 @@ upgrade keys; back up synthetic records before replacing a review install.
   persistence; only content-provider GPX streams up to 2 MB are accepted.
   Android file inputs retain system picker/camera-intent handling, without broad
   storage or camera permissions.
-- Back-button handling, notification-tap route validation, immediate wallet
-  relock on native pause/background, `FLAG_SECURE` for the whole activity and
+- Back-button handling, notification-tap route validation, the existing 30-second
+  wallet background grace period (with native monotonic elapsed-time checks on
+  resume, so suspended JavaScript cannot extend it and brief file-picker visits
+  preserve their form), `FLAG_SECURE` for the whole activity and
   recent-app screenshot protection on Android 13+. Android backup and device
   transfer are excluded; migration is explicitly user-owned.
 - Existing `_headers` CSP is copied into staged HTML (except the unsupported

@@ -7,12 +7,15 @@ const bridge = import(pathToFileURL(path.resolve(__dirname, '../../src/native.mj
 
 function harness(overrides = {}) {
   const calls = [], events = {}, timers = [];
+  let now = 100000;
   const w = {
     Blob, DOMException, btoa, crypto: webcrypto, navigator: {}, Capacitor: { Plugins: {} },
+    Date: { now: () => now },
     ACTS: {}, history: { length: 1 }, location: { hash: '#/today' },
     document: { getElementById: () => ({ hidden: true }) },
     addEventListener: (name, fn) => { events[name] = fn; },
-    setTimeout: (fn, delay) => { timers.push({ fn, delay }); },
+    setTimeout: (fn, delay) => { timers.push({ fn, delay }); return timers.length; },
+    clearTimeout: () => {},
     toast: message => calls.push(['notice', message]),
     GBConsolidated: { lock: () => calls.push(['lock']) },
     handleShared: (...args) => calls.push(['incoming', ...args]),
@@ -49,7 +52,7 @@ function harness(overrides = {}) {
     Share: { share: async options => calls.push(['share', options]) }
   };
   for (const [name, methods] of Object.entries(overrides)) Object.assign(plugins[name], methods);
-  return { w, plugins, calls, events, timers };
+  return { w, plugins, calls, events, timers, advance: amount => { now += amount; } };
 }
 
 test('native exports preserve binary bytes, sanitize names, and never write a cache copy', async () => {
@@ -115,17 +118,26 @@ test('notification permission failures surface; private reminder payloads and ID
   assert.deepEqual(h.calls.find(([name]) => name === 'cancel')[1], { notifications: [{ id: 123 }] });
 });
 
-test('native pause, back, and notification navigation lock the wallet and reject unsafe routes', async () => {
+test('native pause keeps short picker visits, relocks after 30 seconds, and rejects unsafe routes', async () => {
   const { installNative, safeRoute } = await bridge;
   const h = harness();
   await installNative(h.w, h.plugins);
   h.events.gearbunnyPause();
   h.events.appStateChange({ isActive: false });
+  assert.equal(h.calls.length, 0);
+  h.advance(29999);
+  h.events.gearbunnyResume();
+  assert.equal(h.calls.length, 0);
+  h.events.gearbunnyPause();
+  h.advance(30000);
+  h.events.gearbunnyResume();
   h.events.backButton({ canGoBack: false });
   h.events.localNotificationActionPerformed({ notification: { extra: { url: 'javascript:alert(1)' } } });
   assert.equal(h.calls.some(([name]) => name === 'go'), false);
   h.events.localNotificationActionPerformed({ notification: { extra: { url: '#/gobunnies/wallet' } } });
   assert.deepEqual(h.calls.at(-1), ['go', '#/gobunnies/wallet']);
+  assert.equal(h.calls.filter(([name]) => name === 'lock').length, 4);
+  h.events.gearbunnyLock();
   assert.equal(h.calls.filter(([name]) => name === 'lock').length, 5);
   for (const value of ['https://evil.test', '//evil.test', '#/x"><img', null]) assert.equal(safeRoute(value), null);
 });

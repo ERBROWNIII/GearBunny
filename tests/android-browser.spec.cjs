@@ -43,13 +43,25 @@ test('packaged 12e assets retain branding, offline startup, and encrypted wallet
   }));
   expect(boxes).not.toContain('Synthetic race pass');
   expect(boxes).not.toContain('Synthetic private note');
+  await page.clock.install({ time: new Date('2026-12-13T06:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-12-13T06:00:01Z'));
   await page.evaluate(() => window.androidEvents.appStateChange({ isActive: false }));
+  await page.clock.fastForward(29999);
+  await expect(page.getByText('Synthetic race pass', { exact: true })).toBeVisible();
+  await page.evaluate(() => window.androidEvents.appStateChange({ isActive: true }));
+  await page.locator('[data-gbc-field="record-title"]').fill('Draft survives short picker');
+  await page.evaluate(() => window.dispatchEvent(new Event('gearbunnyPause')));
+  await page.clock.fastForward(1000);
+  await page.evaluate(() => window.dispatchEvent(new Event('gearbunnyResume')));
+  await expect(page.locator('[data-gbc-field="record-title"]')).toHaveValue('Draft survives short picker');
+  await page.evaluate(() => window.androidEvents.appStateChange({ isActive: false }));
+  await page.clock.fastForward(30000);
   await expect(page.getByRole('button', { name: 'Unlock', exact: true })).toBeVisible();
   await expect(page.getByText('Synthetic race pass', { exact: true })).toHaveCount(0);
   await page.locator('[data-gbc-field="vault-pass"]').fill('synthetic-wallet-passphrase');
   await page.getByRole('button', { name: 'Unlock', exact: true }).click();
   await expect(page.getByText('Synthetic race pass', { exact: true })).toBeVisible();
-  await page.evaluate(() => window.dispatchEvent(new Event('gearbunnyPause')));
+  await page.evaluate(() => window.dispatchEvent(new Event('gearbunnyLock')));
   await expect(page.getByRole('button', { name: 'Unlock', exact: true })).toBeVisible();
   // All shell resources come from the APK asset server, with no network dependency.
   await page.route('https://**', route => route.abort());

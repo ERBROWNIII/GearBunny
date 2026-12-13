@@ -12,6 +12,11 @@ expected_suites = {
         "capturesStayInsideDedicatedAppCache",
         "cleanupRemovesOnlyExpiredCapturesNotOtherFiles",
     },
+    "WalletLifecycleTest": {
+        "shortFilePickerVisitKeepsExistingGracePeriod",
+        "locksExactlyAtThirtySecondsAndAfterSuspension",
+        "repeatedPauseCannotExtendTheGracePeriod",
+    },
 }
 for name, expected in expected_suites.items():
     report = Path(f"android/app/build/test-results/testDebugUnitTest/TEST-app.gobunny.gearbunny.{name}.xml")
@@ -20,4 +25,4 @@ for name, expected in expected_suites.items():
         raise SystemExit("Native unit test inventory changed or did not execute")
     if any(case.find(tag) is not None for case in cases for tag in ("skipped", "failure", "error")):
         raise SystemExit("Native tests must pass without skips")
-print("All 5 mandatory native unit tests passed")
+print("All 8 mandatory native unit tests passed")

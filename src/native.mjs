@@ -25,6 +25,17 @@ export async function installNative(w, plugins) {
     else w.alert(message);
   };
   const lock = () => { if (w.GBConsolidated) w.GBConsolidated.lock('', true); };
+  let backgroundAt = null, backgroundTimer;
+  const pause = () => {
+    if (backgroundAt !== null) return;
+    backgroundAt = w.Date.now();
+    backgroundTimer = w.setTimeout(lock, 30000);
+  };
+  const resume = () => {
+    w.clearTimeout(backgroundTimer);
+    if (backgroundAt !== null && w.Date.now() - backgroundAt >= 30000) lock();
+    backgroundAt = null;
+  };
   let permission = 'default';
   const notificationAdapter = {
     async requestPermissions() {
@@ -179,10 +190,12 @@ export async function installNative(w, plugins) {
     } catch { report('Shared content could not be read. Share text or a GPX file under 2 MB.'); }
   };
   w.GBNative = { saveFile, share };
-  w.addEventListener('gearbunnyPause', lock);
+  w.addEventListener('gearbunnyPause', pause);
+  w.addEventListener('gearbunnyResume', resume);
+  w.addEventListener('gearbunnyLock', lock);
   await cleanupShares();
-  await App.addListener('appStateChange', state => { if (!state.isActive) lock(); });
-  await App.addListener('resume', () => { takeShared(); });
+  await App.addListener('appStateChange', state => { if (state.isActive) resume(); else pause(); });
+  await App.addListener('resume', () => { resume(); takeShared(); });
   await App.addListener('appUrlOpen', () => { takeShared(); });
   await App.addListener('backButton', event => {
     const sheet = w.document.getElementById('sheet');
