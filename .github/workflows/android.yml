@@ -1,0 +1,75 @@
+name: Android debug review
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'dev/gearbunny-android-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24.16.0'
+          cache: npm
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          cmdline-tools-version: '15859902'
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - run: npm ci
+      - run: npm audit --audit-level=moderate
+      - name: Preserve 12e regression and mandatory test gates
+        run: |
+          npm test
+          node tests/mandatory-inventory.cjs
+      - run: npm run android:prepare
+      - run: npm run test:android
+      - name: Staged Android web regression tests
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test tests/android-browser.spec.cjs --forbid-only
+      - name: Compile debug APK, lint, and execute native unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon --console=plain lintDebug testDebugUnitTest assembleDebug
+      - name: Verify native unit tests actually executed
+        run: python3 scripts/check-android-results.py
+      - name: Retain debug APK for review only
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: gearbunny-debug-${{ github.run_number }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain Android lint and test reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: gearbunny-android-reports-${{ github.run_number }}
+          path: |
+            android/app/build/reports/
+            android/app/build/test-results/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 7

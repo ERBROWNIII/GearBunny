@@ -2,7 +2,7 @@ const { defineConfig } = require('@playwright/test');
 
 module.exports = defineConfig({
   testDir: './tests',
-  testMatch: 'browser.spec.cjs',
+  testMatch: ['browser.spec.cjs', 'android-browser.spec.cjs'],
   forbidOnly: true,
   retries: 0,
   use: {

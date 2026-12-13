@@ -51,9 +51,17 @@ npx playwright test tests/browser.spec.cjs --forbid-only --reporter=./tests/mand
 ```
 
 The browser checks cover onboarding and selected sample screens, not the
-physical-device and assistive-technology release matrix. This repository has
-no Android project to compile; Android compilation remains a release gate.
-GitHub branch protection must separately require the workflow's `web` check.
+physical-device and assistive-technology release matrix.
+GitHub branch protection must separately require the workflow's `web` and
+Android `android` checks.
+
+## Android debug review
+
+See [README-ANDROID.md](README-ANDROID.md) for the reproducible Capacitor build,
+native integrations, security boundaries, and remaining device gates.
+The Android workflow uses Temurin JDK 21 and SDK 35, runs lint and native unit
+tests, and retains a debug APK for seven days. It does not sign production
+releases, publish, deploy, or merge.
 
 ## Hosting
 

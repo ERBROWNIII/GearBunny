@@ -1,0 +1,18 @@
+{
+  "appId": "app.gobunny.gearbunny",
+  "appName": "Gear Bunny",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#1B2638",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_gb",
+      "iconColor": "#E85D8A"
+    }
+  }
+}
