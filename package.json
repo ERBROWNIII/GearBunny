@@ -1,0 +1,15 @@
+{
+  "name": "gearbunny",
+  "version": "1.0.0",
+  "description": "GearBunny GearBunny is part of the Go Bunnies family.",
+  "scripts": {
+    "test": "node tests/run-offline.cjs && node tests/consolidated-ui-smoke.cjs .",
+    "test:browser": "playwright test"
+  },
+  "type": "commonjs",
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0"
+  },
+  "private": true
+}

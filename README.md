@@ -37,6 +37,24 @@ The offline suite also runs `tests/consolidated-core.spec.cjs` for shared
 cryptography and data behavior. The supplied release boundaries and remaining
 device checks are documented in `CONSOLIDATED_REVIEW_NOTES_2026-12-12e.md`.
 
+The PR workflow also runs the fixed test inventory, an npm dependency audit,
+and Chromium accessibility, responsive-layout, and service-worker offline
+checks. To run these locally with Node.js 24 and Python 3:
+
+```sh
+npm ci
+npm audit --audit-level=moderate
+node --check sw.js
+node tests/mandatory-inventory.cjs
+npx playwright install chromium
+npx playwright test tests/browser.spec.cjs --forbid-only --reporter=./tests/mandatory-reporter.cjs
+```
+
+The browser checks cover onboarding and selected sample screens, not the
+physical-device and assistive-technology release matrix. This repository has
+no Android project to compile; Android compilation remains a release gate.
+GitHub branch protection must separately require the workflow's `web` check.
+
 ## Hosting
 
 Publish the application files at the root of an HTTPS origin. The manifest,
