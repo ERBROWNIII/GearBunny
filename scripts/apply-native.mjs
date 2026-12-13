@@ -56,10 +56,11 @@ export async function applyNative(android) {
   // Pin the wrapper archive, not just its URL.
   const wrapper = path.join(android, 'gradle/wrapper/gradle-wrapper.properties');
   let properties = await fs.readFile(wrapper, 'utf8');
-  if (!/gradle-8\.(11\.1|14\.3)-all\.zip/.test(properties)) throw new Error('Review the changed Capacitor Gradle wrapper');
-  properties = properties.replace('gradle-8.11.1-all.zip', 'gradle-8.14.3-all.zip');
+  const distribution = /gradle-8\.(11\.1|14\.(3|9))-all\.zip/;
+  if (!distribution.test(properties)) throw new Error('Review the changed Capacitor Gradle wrapper');
+  properties = properties.replace(distribution, 'gradle-8.14.9-all.zip');
   properties = properties.replace(/^distributionSha256Sum=.*\n?/gm, '');
-  properties += 'distributionSha256Sum=ed1a8d686605fd7c23bdf62c7fc7add1c5b23b2bbc3721e661934ef4a4911d7c\n';
+  properties += 'distributionSha256Sum=03b5f470430443797780e50294008d7fc61d4a289ae77ef22b1304751da12d14\n';
   await fs.writeFile(wrapper, properties);
   for (const [density, scale] of Object.entries({ mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 })) {
     const mipmap = path.join(main, 'res', `mipmap-${density}`);

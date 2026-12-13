@@ -95,7 +95,7 @@ GoBunniesShared standards:
 least privilege, regression inventory, explicit release evidence).
 
 Capacitor core/Android/CLI are pinned to 7.6.11; plugin versions are pinned in
-`package.json` and the lockfile. Gradle 8.14.3 has an official archive SHA-256;
+`package.json` and the lockfile. Gradle 8.14.9 has an official archive SHA-256;
 the geolocation plugin uses Kotlin 2.1.21 consistently. The CLI's `tar` range is
 overridden to patched 8.1.8 following GarageBunny's approach; project generation
 is exercised in CI so CLI extraction compatibility is not merely assumed.
