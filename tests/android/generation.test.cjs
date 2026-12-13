@@ -60,6 +60,8 @@ test('native generation is idempotent and keeps signing untouched', async () => 
     assert.doesNotMatch(manifest, /ACCESS_BACKGROUND_LOCATION|SCHEDULE_EXACT_ALARM|android.permission.CAMERA|QUERY_ALL_PACKAGES|SYSTEM_ALERT_WINDOW/);
     assert.match(first['app/src/main/java/app/gobunny/gearbunny/MainActivity.java'].toString(), /FLAG_SECURE/);
     assert.match(first['app/src/main/res/xml/file_paths.xml'].toString(), /path="gb-share\/"/);
+    assert.match(first['app/src/main/res/xml/file_paths.xml'].toString(), /path="gb-camera\/"/);
+    assert.doesNotMatch(first['app/src/main/res/xml/file_paths.xml'].toString(), /external-|Pictures|root-path|files-path/);
     assert.doesNotMatch(first['app/src/main/res/xml/file_paths.xml'].toString(), /external-path|path="\."/);
     for (const name of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) assert.ok(first[`app/src/main/res/mipmap-${name}/ic_launcher.png`]);
     assert.match(first['gradle/wrapper/gradle-wrapper.properties'].toString(), /distributionSha256Sum=[a-f0-9]{64}/);

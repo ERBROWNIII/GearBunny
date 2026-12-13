@@ -63,6 +63,11 @@ upgrade keys; back up synthetic records before replacing a review install.
   directly to the user-selected provider, without a plaintext app-cache copy.
   Cancellation rejects the save; errors are visible. Exports are bounded to 32 MB;
   larger exports fail explicitly and require a future streaming implementation.
+- Photo captures use only the app's internal `cache/gb-camera/`, with a grant for
+  the selected capture URI only, revoked on return. Captures expire after five
+  minutes, with cleanup on startup. The FileProvider exposes only `gb-camera/`
+  and explicit `gb-share/` cache files: **no external Pictures/storage root**.
+  Other photo/document inputs continue through Android's system file picker.
 - Text/GPX incoming shares reuse the existing importer without automatic
   persistence; only content-provider GPX streams up to 2 MB are accepted.
   Android file inputs retain system picker/camera-intent handling, without broad

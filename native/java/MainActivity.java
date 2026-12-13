@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         registerPlugin(GearBunnyPlugin.class);
         super.onCreate(savedInstanceState);
+        bridge.getWebView().setWebChromeClient(new GearBunnyWebChromeClient(bridge));
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             setRecentsScreenshotEnabled(false);
         }
