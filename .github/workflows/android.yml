@@ -46,10 +46,10 @@ jobs:
           node tests/mandatory-inventory.cjs
       - run: npm run android:prepare
       - run: npm run test:android
-      - name: Staged Android web regression tests
+      - name: Complete browser and staged Android web regression tests
         run: |
           npx playwright install --with-deps chromium
-          npx playwright test tests/android-browser.spec.cjs --forbid-only
+          npx playwright test --forbid-only --reporter=line,./tests/mandatory-reporter.cjs
       - name: Compile debug APK, lint, and execute native unit tests
         working-directory: android
         run: ./gradlew --no-daemon --console=plain lintDebug testDebugUnitTest assembleDebug

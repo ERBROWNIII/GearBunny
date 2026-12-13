@@ -29,8 +29,9 @@ python3 scripts/check-android-results.py
 `.github/workflows/android.yml` runs on pull requests, main/development-branch
 pushes, and manual dispatch. The existing Quality gates workflow still runs its
 original browser, accessibility, offline, inventory, and audit gates. Android CI
-also executes all existing offline/review suites and a staged-wallet browser
-regression. Missing, skipped, or failing mandatory native unit tests fail CI.
+also executes all existing offline/review and browser suites, with the original
+mandatory browser reporter, plus a staged-wallet browser regression. Missing,
+skipped, or failing mandatory native unit tests fail CI.
 Lint warnings are errors; no lint baseline or test suppression is added.
 
 Download **gearbunny-debug-N** from the successful Android workflow's artifacts:
