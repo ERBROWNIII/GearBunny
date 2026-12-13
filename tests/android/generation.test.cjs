@@ -42,7 +42,7 @@ test('native generation is idempotent and keeps signing untouched', async () => 
   const { applyNative } = await import(pathToFileURL(path.join(root, 'scripts/apply-native.mjs')));
   const destination = await fs.mkdtemp(path.join(os.tmpdir(), 'gearbunny-android-'));
   try {
-    for (const file of ['app/src/main/AndroidManifest.xml', 'app/build.gradle', 'build.gradle', 'gradle/wrapper/gradle-wrapper.properties']) {
+    for (const file of ['app/src/main/AndroidManifest.xml', 'app/build.gradle', 'build.gradle', 'variables.gradle', 'gradle/wrapper/gradle-wrapper.properties']) {
       await fs.mkdir(path.dirname(path.join(destination, file)), { recursive: true });
       await fs.copyFile(path.join(root, 'android', file), path.join(destination, file));
     }
@@ -65,5 +65,17 @@ test('native generation is idempotent and keeps signing untouched', async () => 
     assert.doesNotMatch(first['app/src/main/res/xml/file_paths.xml'].toString(), /external-path|path="\."/);
     for (const name of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) assert.ok(first[`app/src/main/res/mipmap-${name}/ic_launcher.png`]);
     assert.match(first['gradle/wrapper/gradle-wrapper.properties'].toString(), /distributionSha256Sum=[a-f0-9]{64}/);
+    const sharp = require('sharp');
+    const square = first['app/src/main/res/mipmap-mdpi/ic_launcher.png'];
+    const round = first['app/src/main/res/mipmap-mdpi/ic_launcher_round.png'];
+    assert.notDeepEqual(square, round);
+    for (const image of [square, round]) {
+      const { data, info } = await sharp(image).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      assert.equal(data[3], 0, 'legacy launcher corner must be transparent');
+      assert.equal(data[((24 * info.width + 24) * info.channels) + 3], 255, 'launcher centre must retain artwork');
+    }
+    for (const name of ['ic_launcher', 'ic_launcher_round']) {
+      assert.match(first[`app/src/main/res/mipmap-anydpi-v26/${name}.xml`].toString(), /<monochrome android:drawable="@mipmap\/ic_launcher_monochrome"/);
+    }
   } finally { await fs.rm(destination, { recursive: true }); }
 });

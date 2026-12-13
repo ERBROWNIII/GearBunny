@@ -8,8 +8,8 @@ and reviewed `native/` overlays.
 
 ## Reproduce
 
-Use Node **24.16.0**, **Temurin JDK 21**, Android platform **35**, build-tools
-**35.0.0**, and Python 3. The GitHub Actions workflow installs these; no local
+Use Node **24.16.0**, **Temurin JDK 21**, Android compile platform **36**, build-tools
+**36.0.0**, and Python 3. The target SDK remains **35**. The GitHub Actions workflow installs these; no local
 Android SDK is required to request a CI build.
 
 ```sh
@@ -98,8 +98,14 @@ Capacitor core/Android/CLI are pinned to 7.6.11; plugin versions are pinned in
 the geolocation plugin uses Kotlin 2.1.21 consistently. The CLI's `tar` range is
 overridden to patched 8.1.8 following GarageBunny's approach; project generation
 is exercised in CI so CLI extraction compatibility is not merely assumed.
-Native launcher/splash/notification resources are generated from GearBunny's
-own icons, never GarageBunny assets. Workflow actions are pinned by commit.
+Android Gradle Plugin 8.13.2 supports the compile SDK required by the updated
+AndroidX AppCompat 1.8.0, CoordinatorLayout 1.3.0, and SplashScreen 1.2.0.
+Unused template resources are removed, while runtime name-resolved Cordova
+configuration and notification artwork are explicitly retained. Legacy launcher
+icons have distinct rounded/circular silhouettes; adaptive icons include themed
+monochrome artwork. Native launcher/splash/notification resources are generated
+from GearBunny's own icons, never GarageBunny assets. Workflow actions are pinned
+by commit.
 
 ## Security and release boundaries
 

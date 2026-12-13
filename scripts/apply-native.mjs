@@ -13,6 +13,28 @@ export async function applyNative(android) {
   await fs.cp(path.join(root, 'native/java'), path.join(main, 'java', pkg), { recursive: true });
   await fs.cp(path.join(root, 'native/test'), path.join(android, 'app/src/test/java', pkg), { recursive: true });
   await fs.cp(path.join(root, 'native/res'), path.join(main, 'res'), { recursive: true });
+  // Remove unused Capacitor template artwork/layout, not runtime Cordova configuration.
+  for (const file of ['layout/activity_main.xml', 'drawable/ic_launcher_background.xml', 'drawable-v24/ic_launcher_foreground.xml']) {
+    await fs.rm(path.join(main, 'res', file), { force: true });
+  }
+  for (const entry of await fs.readdir(path.join(main, 'res'))) {
+    if (/^drawable(?:-(?:land|port))?(?:-(?:mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi))?$/.test(entry)) {
+      await fs.rm(path.join(main, 'res', entry, 'splash.png'), { force: true });
+    }
+  }
+  const variables = path.join(android, 'variables.gradle');
+  let versions = await fs.readFile(variables, 'utf8');
+  for (const [key, value] of Object.entries({
+    compileSdkVersion: '36',
+    androidxAppCompatVersion: "'1.8.0'",
+    androidxCoordinatorLayoutVersion: "'1.3.0'",
+    coreSplashScreenVersion: "'1.2.0'"
+  })) {
+    const assignment = new RegExp(`(^\\s*${key}\\s*=\\s*)[^\\n]+`, 'm');
+    if (!assignment.test(versions)) throw new Error(`Missing Android version anchor: ${key}`);
+    versions = versions.replace(assignment, `$1${value}`);
+  }
+  await fs.writeFile(variables, versions);
   const gradle = path.join(android, 'app/build.gradle');
   let source = await fs.readFile(gradle, 'utf8');
   source = source.replace(/\n\/\/ gearbunny:quality\nandroid \{[\s\S]*?\n\}\n/, '');
@@ -23,6 +45,12 @@ export async function applyNative(android) {
   if (!project.includes('// gearbunny:kotlin')) {
     project = project.replace('buildscript {', "buildscript {\n    ext.kotlin_version = '2.1.21' // gearbunny:kotlin");
     if (!project.includes('// gearbunny:kotlin')) throw new Error('Root Gradle anchor changed');
+    await fs.writeFile(rootGradle, project);
+  }
+  if (!project.includes("com.android.tools.build:gradle:8.13.2")) {
+    const previous = 'com.android.tools.build:gradle:8.7.2';
+    if (!project.includes(previous)) throw new Error('Review the changed Android Gradle plugin');
+    project = project.replace(previous, 'com.android.tools.build:gradle:8.13.2');
     await fs.writeFile(rootGradle, project);
   }
   // Pin the wrapper archive, not just its URL.
@@ -39,19 +67,28 @@ export async function applyNative(android) {
     await fs.mkdir(mipmap, { recursive: true });
     await fs.mkdir(drawable, { recursive: true });
     for (const name of ['ic_launcher', 'ic_launcher_round']) {
-      await sharp(path.join(root, 'icons/icon-512.png')).resize(48 * scale, 48 * scale).png().toFile(path.join(mipmap, `${name}.png`));
+      const size = 48 * scale;
+      const shape = name.endsWith('_round')
+        ? `<circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - scale}" />`
+        : `<rect x="${scale}" y="${scale}" width="${size - 2 * scale}" height="${size - 2 * scale}" rx="${10 * scale}" />`;
+      const mask = Buffer.from(`<svg width="${size}" height="${size}"><g fill="white">${shape}</g></svg>`);
+      await sharp(path.join(root, 'icons/icon-512.png')).resize(size, size)
+        .composite([{ input: mask, blend: 'dest-in' }]).png().toFile(path.join(mipmap, `${name}.png`));
     }
     const size = 108 * scale, inner = 66 * scale;
     const art = await sharp(path.join(root, 'icons/maskable-512.png')).resize(inner, inner).png().toBuffer();
     await sharp({ create: { width: size, height: size, channels: 4, background: '#00000000' } })
       .composite([{ input: art, gravity: 'centre' }]).png().toFile(path.join(mipmap, 'ic_launcher_foreground.png'));
+    const monochrome = await sharp(path.join(root, 'icons/monochrome-96.png')).resize(inner, inner).png().toBuffer();
+    await sharp({ create: { width: size, height: size, channels: 4, background: '#00000000' } })
+      .composite([{ input: monochrome, gravity: 'centre' }]).png().toFile(path.join(mipmap, 'ic_launcher_monochrome.png'));
     await sharp(path.join(root, 'icons/monochrome-96.png')).resize(24 * scale, 24 * scale)
       .tint('#ffffff').png().toFile(path.join(drawable, 'ic_stat_gb.png'));
   }
   const adaptive = path.join(main, 'res/mipmap-anydpi-v26');
   await fs.mkdir(adaptive, { recursive: true });
   for (const name of ['ic_launcher', 'ic_launcher_round']) {
-    await fs.writeFile(path.join(adaptive, `${name}.xml`), `<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@color/ic_launcher_background" />\n    <foreground android:drawable="@mipmap/ic_launcher_foreground" />\n</adaptive-icon>\n`);
+    await fs.writeFile(path.join(adaptive, `${name}.xml`), `<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@color/ic_launcher_background" />\n    <foreground android:drawable="@mipmap/ic_launcher_foreground" />\n    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />\n</adaptive-icon>\n`);
   }
   await fs.writeFile(path.join(main, 'res/values/ic_launcher_background.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="ic_launcher_background">#1B2638</color></resources>\n');
 }
