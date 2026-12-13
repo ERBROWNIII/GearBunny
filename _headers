@@ -5,7 +5,7 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   Permissions-Policy: geolocation=(self), camera=(self), microphone=(), payment=(), usb=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https:; font-src 'self' data:; frame-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https:; font-src 'self' data: https://tiles.openfreemap.org; frame-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:
 
 /sw.js
   Cache-Control: no-cache

@@ -5,7 +5,7 @@ SCREENS.welcome = function () {
   var hare = '<svg class="hare" width="150" height="82" viewBox="0 0 1340 732" aria-hidden="true"><use href="#gr-mark"/></svg>';
   if (WIZ.step === 0) return { body: '<div class="welcome"><div class="bg">' + hare + '<div class="wm2">' + esc(APP_NAME.toUpperCase()) + '</div><div class="tag">The best rides start the night before.</div></div>' +
     '<p>Track wear and care on everything you ride, run, swim, skate, ski and paddle with. The night before, it checks the forecast and walks you through what to charge, fix, pack, eat and wear.</p>' +
-    '<p class="honest">Everything stays on this phone. No account, no server. You can download all your records as a ZIP any time.</p>' +
+    '<p class="honest">Everything stays on this phone. No account, no server. Download a ZIP of Gear Bunny records here; use the encrypted backup for consolidated features and wallet data.</p>' +
     '<button class="btn wide" data-act="wiz-fresh">Start fresh</button><button class="btn ghost wide" data-act="wiz-sample">Explore a sample shed (illustrative)</button><button class="btn ghost wide" data-act="restore-pick">Restore a backup</button></div>' };
   if (WIZ.step === 1) return { title: "Your lockers", body: '<form data-form="wiz1"><p class="s">Step 1 of 2. Pick the lockers you need. You can add more later.</p>' + inp("name", "Your name", WIZ.name || "", "text", 'placeholder="e.g. ER" autocomplete="given-name"') +
     '<div class="lbl">Lockers</div>' + lockerPicker("lockers", WIZ.lockers) + '<button class="btn wide mt">Next</button><button type="button" class="link small" data-act="wiz-back">Back</button></form>' };
@@ -68,7 +68,7 @@ function checkItem(aid, date, key, label, sub, on, warn, extra) { return '<label
 
 /* ---------- Shed ---------- */
 function lockersRow(p, lockers, lid) { // the sport drawings, prominent at the top of the Shed
-  if (!lockers.length) return '<div class="card setup center"><div class="t">Pick your sports to set up lockers</div><p class="s">Each sport gets a locker for its gear, care plan, setups and kit.</p><a class="btn wide" href="#/lockers/' + p.id + '">Pick sports</a></div>';
+  if (!lockers.length) return '<div class="card setup center"><div class="t">Pick your sports to set up lockers</div><p class="s">Each sport gets a locker for its gear, care plan, setups and kit.</p><a class="btn wide" href="#/lockers/' + esc(p.id) + '">Pick sports</a></div>';
   return '<h3>' + (p.role === "me" ? "Your lockers" : esc(p.name) + "'s lockers") + '</h3><div class="scrollx lkrow" role="navigation" aria-label="Lockers">' + lockers.map(function (l) { var n = gearOf(p.id, l.id).filter(function (g) { return !g.chargeable; }).length;
     return '<a class="lkt' + (lid === l.id ? " on" : "") + '" href="#/shed/' + p.id + "/" + l.id + '"' + (lid === l.id ? ' aria-current="page"' : "") + '>' + tileIcon(l.icon, 64) + '<span>' + esc(l.name) + '</span><small>' + (n ? plural(n, "item") : "Empty") + "</small></a>"; }).join("") +
     '<a class="lkt" href="#/lockers/' + p.id + '"><span class="addbox">' + svgIcon("plus", 26) + '</span><span>Edit lockers</span><small>Add a sport</small></a></div>'; }

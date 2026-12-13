@@ -6,8 +6,8 @@ var CHARGE_EVERY = { "Phone": 1, "Headphones": 3, "Watch": 5, "Bike computer": 7
 var CHARGE_DEFAULTS = { // per locker; Phone + Headphones are always added. Light kinds only show when lights are needed.
   ride: ["Bike computer", "Watch", "HR strap", "Radar", "Front light", "Rear light", "E-shifting battery"],
   run: ["Watch", "HR strap", "Headlamp"],
-  mountain: ["Watch", "Headlamp", "Power bank"],
-  swim: ["Watch"], waves: ["Watch", "Action cam"], snow: ["Watch", "Headlamp", "Action cam", "Power bank"],
+  mountain: ["Watch", "Headlamp", "Power bank", "GPS / inReach"],
+  swim: ["Watch"], waves: ["Watch", "Action cam"], snow: ["Watch", "Headlamp", "Action cam", "Power bank", "Avalanche beacon", "Heated socks"],
   ice: [], field: ["Watch"], park: ["Action cam"], custom: ["Watch"]
 };
 var CHARGE_ALWAYS = ["Phone", "Headphones"];

@@ -75,7 +75,8 @@
       activities.forEach(function (x) { if (yearOf(x) === year) { distance += numberField(x, ["distance", "miles", "km"]); minutes += numberField(x, ["durationMin", "minutes"]); } });
     } else {
       assets = (core.gear || []).filter(function (g) { return !g.gone; }); records = (core.logs || []).concat(core.activities || []); activities = core.logs || [];
-      activities.forEach(function (x) { if (yearOf(x) === year) { distance += numberField(x, ["distance"]); minutes += numberField(x, ["durationMin", "minutes"]); } });
+      var unit = (core.settings || {}).dist || "mi";
+      activities.forEach(function (x) { if (yearOf(x) === year) { var d = numberField(x, ["distance"]), from = x.unit || unit; if (from !== unit) { if (from === "mi" && unit === "km") d *= 1.609344; else if (from === "km" && unit === "mi") d /= 1.609344; } distance += d; minutes += numberField(x, ["durationMin", "minutes"]); } });
       (core.gear || []).forEach(function (g) { (g.history || []).forEach(function (x) { if (yearOf(x) === year) costs += numberField(x, ["cost", "amount"]); }); });
     }
     var months = Array(12).fill(0); records.forEach(function (x) { if (yearOf(x) === year) { var m = monthOf(x); if (m) months[m - 1]++; } });

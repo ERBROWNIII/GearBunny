@@ -38,6 +38,7 @@ function coldItems(waterF, alone) { // kit additions for the checklist
 function spot(id) { return (S.spots || []).filter(function (s) { return s.id === id; })[0] || null; }
 function spotFor(a) { if (a.spotId) return spot(a.spotId); var n = a.place && a.place.name ? a.place.name.toLowerCase() : ""; return n ? (S.spots || []).filter(function (s) { return s.name && n.indexOf(s.name.toLowerCase()) >= 0; })[0] || null : null; }
 function setWaterReading(a, date, value, unit) { // stores °F; also updates the spot's last reading
+  if (value === null || value === undefined || String(value).trim() === "") return null;
   var f = unit === "C" ? cToF(num(value)) : num(value); if (f === null) return null; S.waterReadings = S.waterReadings || {}; S.waterReadings[occKey(a.id, date)] = { f: r1(f), at: NOW().toISOString(), src: "manual" };
   var sp = spotFor(a); if (!sp && a.place && a.place.name) { S.spots = S.spots || []; sp = { id: uid(), name: a.place.name, lat: a.place.lat, lon: a.place.lon }; S.spots.push(sp); a.spotId = sp.id; }
   if (sp) { sp.lastF = r1(f); sp.at = NOW().toISOString(); } return r1(f);
@@ -54,6 +55,7 @@ function waterTempFor(a, date, now) { // -> Promise<{f, src, note}>
   var man = (S.waterReadings || {})[occKey(a.id, date)]; if (man) return Promise.resolve({ f: man.f, src: "You entered it " + ago(man.at, now) });
   var sp = spotFor(a), p = placeOf(a);
   function fallback(note) { if (sp && sp.lastF !== undefined && sp.lastF !== null) return { f: sp.lastF, src: sp.name + ": last reading " + ago(sp.at, now) }; return { f: null, src: "", note: note }; }
+  if (sp && sp.lastF !== undefined && sp.lastF !== null) return Promise.resolve(fallback(""));
   if (!p || !a.place || num(a.place.lat) === null) return Promise.resolve(fallback("No water temperature yet. Enter it at the launch. For lakes and rivers, check a USGS or NOAA gauge."));
   return marineFetch(num(a.place.lat), num(a.place.lon), now).then(function (j) { var f = seaTempAt(j, date, a.time); if (f !== null) return { f: f, src: "Sea surface (Open-Meteo Marine, coastal model)" }; return fallback(j ? "No sea temperature here (lake, river or inland). Enter it at the launch, or check a USGS or NOAA gauge." : "Offline: no sea temperature. Enter it at the launch."); });
 }

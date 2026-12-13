@@ -92,6 +92,7 @@
     if (!hub().arrivalSharing) return;
     toast('Getting your location…');
     here().then(function (loc) {
+      if (!loc) { toast('Location was not shared'); return; }
       var text = 'I’m here · ' + locLink(loc.lat, loc.lon) + ' · Gear Bunny', c = (S.crews || [])[0];
       if (typeof openSend === 'function') openSend({ title: 'I’m here', text: text, to: c ? 'crew:' + c.id : '' });
       else shareText('Gear Bunny arrival', text);

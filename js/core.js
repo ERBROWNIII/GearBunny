@@ -149,7 +149,7 @@ function defaultKit(lid) {
   } else if (lid === "park") {
     k.charge = ["Phone"]; k.bags = { "Park bag": ["Helmet", "Wrist guards", "Knee pads", "Skate tool", "Water"] };
   }
-  k.charge = []; k.dark = (typeof LIGHT_ITEMS !== "undefined" && LIGHT_ITEMS[lid]) ? LIGHT_ITEMS[lid].slice() : k.dark;
+  k.dark = (typeof LIGHT_ITEMS !== "undefined" && LIGHT_ITEMS[lid]) ? LIGHT_ITEMS[lid].slice() : k.dark;
   return k;
 }
 var RITUALS = [
@@ -722,9 +722,51 @@ function joinPayload(pid) {
 }
 function joinLink(pid, update) { var pl = joinPayload(pid); if (!pl) return null; if (update) pl.update = true; return { url: appUrl() + "#/join/" + b64uEnc(JSON.stringify(pl)), payload: pl }; }
 function joinText(pl, url) { return (pl.update ? "Update to " : "") + pl.person.name + "'s " + (pl.team ? pl.team.name + " " : "") + "schedule from " + pl.from.name + ": " + plural(pl.acts.length, "activity", "activities") + " with bags and leave-by times. Open on " + pl.person.name + "'s phone to add it to " + APP_NAME + ":\n" + url; }
-function readPayload(b64) { try { return JSON.parse(b64uDec(b64)); } catch (e) { return null; } }
+function validSharedId(id) { return typeof id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(id); }
+function validateJoinPayload(pl) {
+  function lockerIds(xs) { return Array.isArray(xs) && xs.every(function (id) { return LOCKERS.some(function (l) { return l.id === id; }); }); }
+  function shortText(s, max) { return typeof s === "string" && s.length <= max; }
+  function textList(xs, maxItems, maxText) { return Array.isArray(xs) && xs.length <= maxItems && xs.every(function (s) { return shortText(s, maxText); }); }
+  function optionalText(s, max) { return s == null || shortText(s, max); }
+  function validPlace(p) { return p == null || (typeof p === "object" && shortText(p.name || "", 160) &&
+    (p.lat == null || (Number.isFinite(p.lat) && p.lat >= -90 && p.lat <= 90)) &&
+    (p.lon == null || (Number.isFinite(p.lon) && p.lon >= -180 && p.lon <= 180))); }
+  function validRace(r) { return r == null || (typeof r === "object" && optionalText(r.bib, 80) && optionalText(r.wave, 80) && optionalText(r.startTime, 20)); }
+  function validKit(k) {
+    if (!k || typeof k !== "object" || !k.bags || typeof k.bags !== "object" || !textList(k.after || [], 100, 200)) return false;
+    var names = Object.keys(k.bags); return names.length <= 100 && names.every(function (name) { return shortText(name, 100) && textList(k.bags[name], 100, 200); });
+  }
+  function validAct(x) {
+    return !!x && typeof x === "object" && validSharedId(x.id) && shortText(x.t, 120) &&
+      LOCKERS.some(function (l) { return l.id === x.l; }) && shortText(x.k, 32) &&
+      optionalText(x.d, 10) && (!x.d || /^\d{4}-\d{2}-\d{2}$/.test(x.d)) &&
+      optionalText(x.tm, 5) && (!x.tm || /^\d{2}:\d{2}$/.test(x.tm)) &&
+      (x.ds == null || (Array.isArray(x.ds) && x.ds.length <= 7 && x.ds.every(function (d) { return Number.isInteger(d) && d >= 0 && d <= 6; }))) &&
+      optionalText(x.u, 10) && (!x.u || /^\d{4}-\d{2}-\d{2}$/.test(x.u)) &&
+      (x.m == null || (Number.isFinite(Number(x.m)) && Number(x.m) >= 0 && Number(x.m) <= 1440)) &&
+      optionalText(x.b, 100) && optionalText(x.tr, 20) &&
+      (x.tv == null || (Number.isFinite(Number(x.tv)) && Number(x.tv) >= 0 && Number(x.tv) <= 1440)) &&
+      validPlace(x.pl) && validRace(x.r) && optionalText(x.n, 2000);
+  }
+  if (!pl || pl.t !== "join" || !Number.isSafeInteger(pl.v) || pl.v < 1 || !pl.person ||
+      !validSharedId(pl.person.id) || !shortText(pl.person.name, 120) ||
+      !lockerIds(pl.person.lockers || []) || !pl.person.sizes || typeof pl.person.sizes !== "object" ||
+      !pl.from || !shortText(pl.from.name, 120) || !optionalText(pl.from.phone, 80) ||
+      (pl.team != null && (!pl.team || !validSharedId(pl.team.id) || !shortText(pl.team.name, 120))) ||
+      !Array.isArray(pl.acts) || pl.acts.length > 500 || !pl.kits || typeof pl.kits !== "object" ||
+      !Array.isArray(pl.stock || []) || pl.stock.length > 500 || !Array.isArray(pl.gear || []) || pl.gear.length > 500) return false;
+  if (!pl.acts.every(validAct)) return false;
+  if (!pl.stock.every(function (x) { return x && validSharedId(x.id) && shortText(x.name, 160) &&
+    typeof x.count === "number" && Number.isFinite(x.count) && x.count >= 0 && lockerIds(x.lockers || []); })) return false;
+  if (!pl.gear.every(function (x) { return x && validSharedId(x.id) && shortText(x.name, 160) && shortText(x.type, 80) &&
+    LOCKERS.some(function (l) { return l.id === x.locker; }) && optionalText(x.size, 80); })) return false;
+  return Object.keys(pl.kits).every(function (id) { return LOCKERS.some(function (l) { return l.id === id; }) && validKit(pl.kits[id]); });
+}
+function readPayload(b64) { try { var pl = JSON.parse(b64uDec(b64)); return pl && pl.t === "join" && !validateJoinPayload(pl) ? null : pl; } catch (e) { return null; } }
 function applyJoin(pl) {
-  if (!pl || pl.t !== "join" || !pl.person) return { ok: false, msg: "This link isn't a " + APP_NAME + " schedule." };
+  if (!validateJoinPayload(pl)) return { ok: false, msg: "This link isn't a valid " + APP_NAME + " schedule." };
+  var stockCollision = (pl.stock || []).some(function (s) { var existing = stockItem(s.id); return existing && existing.personId !== pl.person.id; });
+  if (stockCollision) return { ok: false, msg: "This schedule conflicts with an existing stock item." };
   var p = person(pl.person.id), had = S.shareVersions["in:" + pl.person.id] || 0;
   if (p && pl.v <= had) return { ok: false, older: true, msg: "You already have this version (or newer) of " + pl.person.name + "'s schedule." };
   if (!p) { p = addPerson({ id: pl.person.id, name: pl.person.name, role: "kid", lockers: pl.person.lockers || [], origin: "joined" }); }
@@ -732,7 +774,9 @@ function applyJoin(pl) {
   S.activities = S.activities.filter(function (a) { return a.src !== "join:" + p.id; });
   pl.acts.forEach(function (x) { var existing = act(x.id); if (existing && existing.src !== "join:" + p.id) return; S.activities.push(unpackAct(x, p.id, "join:" + p.id)); });
   Object.keys(pl.kits || {}).forEach(function (l) { var k = kitOf(l); if (pl.kits[l].bags) k.bags = pl.kits[l].bags; if (pl.kits[l].after) k.after = pl.kits[l].after; });
-  (pl.stock || []).forEach(function (s) { var e = stockItem(s.id); if (e) { e.name = s.name; e.count = s.count; } else S.stock.push({ id: s.id, name: s.name, count: s.count, min: 0, lockers: s.lockers || [], personId: p.id, store: "" }); });
+  var incomingStockIds = (pl.stock || []).map(function (s) { return s.id; });
+  S.stock = S.stock.filter(function (s) { return s.personId !== p.id || incomingStockIds.indexOf(s.id) >= 0; });
+  (pl.stock || []).forEach(function (s) { var e = stockItem(s.id); if (e) { e.name = s.name; e.count = s.count; e.lockers = s.lockers || []; } else S.stock.push({ id: s.id, name: s.name, count: s.count, min: 0, lockers: s.lockers || [], personId: p.id, store: "" }); });
   (pl.gear || []).forEach(function (g) { if (!gear(g.id)) addGear({ id: g.id, name: g.name, type: g.type, locker: g.locker, size: g.size, personId: p.id, useTemplate: false }); });
   if (!S.people.some(function (x) { return x.role === "me"; })) S.activePerson = p.id;
   if (!S.setupDone) { S.setupDone = true; S.activePerson = p.id; }
@@ -854,7 +898,7 @@ function archiveFiles(photos) {
   photos.forEach(function (p) { if (p.data) files.push({ name: "photos/" + p.id + ".jpg", data: dataUrlBytes(p.data) }); });
   return files;
 }
-function restoreObject(o) { if (!o || typeof o !== "object") throw new Error("not a backup"); if (o.machines && !o.gear) throw new Error("garage"); if (!o.gear || !o.people) throw new Error("not a backup"); S = migrate(o); S.setupDone = true; save(); return S; }
+function restoreObject(o) { if (!o || typeof o !== "object") throw new Error("not a backup"); if (o.machines && !o.gear) throw new Error("garage"); if (!o.gear || !o.people) throw new Error("not a backup"); S = migrate(o); S.setupDone = true; if (!save()) throw new Error("This device could not save the restored records."); return S; }
 function restoreZipBytes(u) { return unzip(u).then(function (files) { var key = Object.keys(files).filter(function (n) { return /gear-bunny-backup\.json$/.test(n); })[0]; if (!key) throw new Error("no backup in zip");
   var o = JSON.parse(new TextDecoder().decode(files[key])), photos = []; Object.keys(files).forEach(function (n) { var m = n.match(/photos\/([A-Za-z0-9_-]+)\.jpg$/); if (m) photos.push({ id: m[1], data: "data:image/jpeg;base64," + bytesB64(files[n]) }); });
   restoreObject(o); return { state: S, photos: photos }; }); }

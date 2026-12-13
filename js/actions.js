@@ -275,7 +275,22 @@ FORMS.rituals = function (d, f) { var lid = f.dataset.id, rs = clone(ritualsFor(
 FORMS.travel = function (d) { S.travel = S.travel.map(function (t, i) { return { id: t.id, name: d["tn" + i] || t.name, items: linesOf(d["ti" + i]) }; }).filter(function (t) { return t.items.length; }); if (d.tnN) S.travel.push({ id: uid(), name: d.tnN, items: linesOf(d.tiN) }); done("Saved"); };
 FORMS.settings = function (d) { var s = S.settings; ["theme", "accent", "dist", "temp", "quietFrom", "quietTo", "hemisphere"].forEach(function (k) { if (d[k]) s[k] = d[k]; }); ["nightBeforeHours", "morningMins", "eatEvery", "drinkEvery"].forEach(function (k) { s[k] = num(d[k]) || s[k]; }); s.chime = !!d.chime; s.vibrate = !!d.vibrate; s.speak = !!d.speak;
   s.home = num(d.homeLat) !== null ? { name: d.homeName || "Home", lat: Math.round(num(d.homeLat) * 100) / 100, lon: Math.round(num(d.homeLon) * 100) / 100 } : null; applyTheme(); done("Settings saved"); };
-ACTS.erase = function () { if (!confirm("Erase everything " + APP_NAME + " holds on this phone? Download your records first if you want to keep them.")) return; if (!confirm("Really erase? This can't be undone.")) return; try { localStorage.removeItem(STORE_KEY); indexedDB.deleteDatabase(IDB_NAME); } catch (e) {} PDB = null; S = blankState(); WIZ = null; save(); go("#/welcome"); };
+ACTS.erase = function () {
+  if (!confirm("Erase everything " + APP_NAME + " holds on this phone? Download your records first if you want to keep them.")) return;
+  if (!confirm("Really erase? This can't be undone.")) return;
+  var tasks = [];
+  if (window.GBConsolidated && GBConsolidated.erase) tasks.push(GBConsolidated.erase());
+  if (typeof photoReplaceAll === "function") tasks.push(photoReplaceAll([]));
+  if (window.caches && typeof window.caches.delete === "function") tasks.push(window.caches.delete("gb-share"));
+  Promise.all(tasks).then(function () {
+    var keys = []; for (var i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+    keys.forEach(function (k) { if (k === STORE_KEY || k.indexOf(STORE_KEY + "_") === 0 || k.indexOf("go_bunnies_gear_") === 0 || k.indexOf("go_bunnies_alpha_gear_") === 0) localStorage.removeItem(k); });
+    if (window.BunnyAlpha && BunnyAlpha.clear) BunnyAlpha.clear();
+    PDB = null; S = blankState(); WIZ = null;
+    if (!save()) throw new Error("This device could not finish erasing its saved records.");
+    go("#/welcome");
+  }).catch(function () { toast("Some records could not be erased. Please try again."); });
+};
 
 /* ---------- backup, restore, Garage Bunny import ---------- */
 ACTS["backup-zip"] = function () { toast("Packing your records…"); photoAll().then(function (ps) { var z = zipBytes(archiveFiles(ps)); download("gear-bunny-records-" + today() + ".zip", new Blob([z], { type: "application/zip" })); S.backupAt = NOW().toISOString(); save(); toast("ZIP saved to your downloads"); }); };

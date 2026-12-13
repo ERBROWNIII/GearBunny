@@ -33,9 +33,23 @@
   ] : [
     ["vehicle", "Trailhead vehicle is fuelled and ready"], ["care", "Gear care is current"], ["kit", "Condition kit is packed"], ["charge", "Phone, lights and devices are charged"], ["crew", "Crew, route and rally point are clear"], ["after", "After-activity ritual is ready"]
   ];
-  function fresh() { return { version: 1, app: APP, tester: "", lens: "pro", progressive: true, ready: {}, events: [], opened: 0 }; }
-  function load() { try { var x = JSON.parse(localStorage.getItem(KEY)); if (x && x.version === 1) return x; } catch (e) {} return fresh(); }
+  function fresh() { return { version: 1, app: APP, lens: "pro", progressive: true, ready: {}, events: [], opened: 0 }; }
+  function load() { try { var x = JSON.parse(localStorage.getItem(KEY)); if (x && x.version === 1) { x.events = sanitizeEvents(x.events); delete x.tester; try { localStorage.setItem(KEY, JSON.stringify(x)); } catch (e) {} return x; } } catch (e) {} return fresh(); }
   var state = load();
+  function sanitizeEvents(events) {
+    var allowed = {};
+    features.forEach(function (f) { allowed[f.id] = f; });
+    allowed.core = { id: "core", name: "Core navigation", tier: "standard" };
+    allowed["alpha-lab"] = { id: "alpha-lab", name: "Alpha feature lab", tier: "standard" };
+    allowed["alpha-report"] = { id: "alpha-report", name: "Alpha usage report", tier: "standard" };
+    allowed["tier-lens"] = { id: "tier-lens", name: "Tier lens", tier: "standard" };
+    allowed.readiness = { id: "readiness", name: "Cross-app readiness board", tier: "pro" };
+    return (Array.isArray(events) ? events : []).map(function (e) {
+      var f = e && allowed[e.feature]; if (!f) return null;
+      return { at: /^\d{4}-\d\d-\d\dT/.test(e.at || "") ? e.at : now(), type: /^(feature\.open|screen\.view|lab\.open|lens\.change|readiness\.change|report\.export)$/.test(e.type || "") ? e.type : "screen.view",
+        feature: f.id, name: f.name, tier: f.tier, lens: TIER_N[e.lens] == null ? "pro" : e.lens, screen: f.id };
+    }).filter(Boolean).slice(-5000);
+  }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   function now() { return new Date().toISOString(); }
   function route() { return location.hash || (APP === "gear" ? "#/today" : "#/garage"); }
@@ -45,9 +59,9 @@
     for (var i = features.length - 1; i >= 0; i--) if (features[i].match.test(hay)) return features[i];
     return { id: "core", tier: "standard", name: "Core navigation" };
   }
-  function record(type, f, extra) {
+  function record(type, f) {
     f = f || featureFor("", route());
-    state.events.push({ at: now(), type: type, feature: f.id, name: f.name, tier: f.tier, lens: state.lens, route: route(), detail: clean(extra || "") });
+    state.events.push({ at: now(), type: type, feature: f.id, name: f.name, tier: f.tier, lens: state.lens, screen: f.id });
     if (state.events.length > 5000) state.events = state.events.slice(-5000);
     save();
   }
@@ -61,8 +75,8 @@
   function escapeHtml(s) { return String(s == null ? "" : s).replace(/[&<>\"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); }
   function download(name, text, type) { var a = document.createElement("a"), b = new Blob([text], { type: type || "text/plain" }); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0); }
   function csvCell(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }
-  function exportCsv() { var h = ["timestamp", "event", "feature", "feature_tier", "selected_lens", "route", "detail"], rows = [h.map(csvCell).join(",")]; state.events.forEach(function (e) { rows.push([e.at, e.type, e.name, e.tier, e.lens, e.route, e.detail].map(csvCell).join(",")); }); download(APP + "-bunny-alpha-usage.csv", rows.join("\r\n"), "text/csv"); record("report.export", { id: "alpha-report", name: "Alpha usage report", tier: "standard" }, "CSV"); }
-  function exportJson() { var pack = { exportedAt: now(), app: APP_NAME, build: "2026-12-12e", privacy: "Interaction metadata only; no machine, gear, location, health, receipt or note content.", tester: state.tester, selectedLens: state.lens, progressiveNavigation: state.progressive, countsByTier: summary(), readiness: state.ready, events: state.events }; download(APP + "-bunny-alpha-usage.json", JSON.stringify(pack, null, 2), "application/json"); record("report.export", { id: "alpha-report", name: "Alpha usage report", tier: "standard" }, "JSON"); }
+  function exportCsv() { var h = ["timestamp", "event", "feature", "feature_tier", "selected_lens", "screen"], rows = [h.map(csvCell).join(",")]; sanitizeEvents(state.events).forEach(function (e) { rows.push([e.at, e.type, e.name, e.tier, e.lens, e.screen].map(csvCell).join(",")); }); download(APP + "-bunny-alpha-usage.csv", rows.join("\r\n"), "text/csv"); record("report.export", { id: "alpha-report", name: "Alpha usage report", tier: "standard" }); }
+  function exportJson() { var pack = { exportedAt: now(), app: APP_NAME, build: "2026-12-12e", privacy: "Interaction metadata only; no machine, gear, location, health, receipt or note content.", selectedLens: state.lens, progressiveNavigation: state.progressive, countsByTier: summary(), events: sanitizeEvents(state.events) }; download(APP + "-bunny-alpha-usage.json", JSON.stringify(pack, null, 2), "application/json"); record("report.export", { id: "alpha-report", name: "Alpha usage report", tier: "standard" }); }
   function tierButtons() { return ["standard", "plus", "pro"].map(function (t) { return '<button type="button" data-alpha-lens="' + t + '" class="' + (state.lens === t ? "on" : "") + '">' + TIER_LABEL[t] + "</button>"; }).join(""); }
   function routeFor(f) { var h = f.route; if (h.indexOf("{machine}") >= 0) { var id = ""; try { var S = window.GG && GG.state ? GG.state() : null; id = S && ((S.machines || []).some(function (m) { return m.id === S.current; }) ? S.current : ((S.machines || [])[0] || {}).id); } catch (e) {} h = h.replace("{machine}", id || ""); } return h; }
   function featureCards() { var used = usedByFeature(); return ["standard", "plus", "pro"].map(function (tier) { var rows = features.filter(function (f) { return f.tier === tier; }).map(function (f) { return '<a class="alpha-feature" href="' + routeFor(f) + '" data-alpha-open="' + f.id + '"><span><b>' + escapeHtml(f.name) + '</b><small>' + escapeHtml(f.why) + '</small></span><em>' + (used[f.id] || 0) + " uses</em></a>"; }).join(""); return '<section class="alpha-tier-section alpha-' + tier + '"><h3>' + TIER_LABEL[tier] + (tier === "standard" ? " · no name modifier" : "") + "</h3>" + rows + "</section>"; }).join(""); }
@@ -71,12 +85,12 @@
     '<div class="alpha-glance"><div><b>' + s.standard + '</b><span>Standard uses</span></div><div><b>' + s.plus + '</b><span>Plus uses</span></div><div><b>' + s.pro + '</b><span>Pro uses</span></div><div><b>' + n + '/' + readiness.length + '</b><span>Ready</span></div></div>' +
     '<details open><summary>Feature map</summary>' + featureCards() + '</details>' +
     '<details><summary>Cross-app readiness board</summary><p class="alpha-note">A functional cross-pollination prototype. The checklist stays on this device.</p><div class="alpha-ready">' + readiness.map(function (x) { return '<label><input type="checkbox" data-alpha-ready="' + x[0] + '"' + (state.ready[x[0]] ? " checked" : "") + '><span>' + escapeHtml(x[1]) + "</span></label>"; }).join("") + "</div></details>" +
-    '<details><summary>Tester & usage report</summary><label class="alpha-field">Tester nickname (optional)<input data-alpha-tester value="' + escapeHtml(state.tester) + '" placeholder="e.g. Jen"></label><p class="alpha-note">Observation records only the screen/feature opened, its recommended tier, the selected lens and time. It does not collect typed content, records, photos, location, health data or receipts, and it never leaves the device unless the tester exports it.</p><div class="alpha-actions"><button type="button" data-alpha-export="csv">Export CSV</button><button type="button" data-alpha-export="json">Export JSON</button><button type="button" class="danger" data-alpha-reset>Clear usage</button></div></details>' +
+    '<details><summary>Usage report</summary><p class="alpha-note">Observation records only the screen/feature opened, its recommended tier, the selected lens and time. It does not collect typed content, records, photos, location, health data or receipts, and it never leaves the device unless the tester exports it.</p><div class="alpha-actions"><button type="button" data-alpha-export="csv">Export CSV</button><button type="button" data-alpha-export="json">Export JSON</button><button type="button" class="danger" data-alpha-reset>Clear usage</button></div></details>' +
     '<footer>Commercial pricing remains a future option. These lenses are for navigation and alpha learning now.</footer></div>'; }
   var modal;
   function openLab() { if (!modal) { modal = document.createElement("div"); modal.id = "alphaLab"; modal.className = "alpha-modal"; document.body.appendChild(modal); } modal.innerHTML = modalHtml(); modal.hidden = false; state.opened++; save(); record("lab.open", { id: "alpha-lab", name: "Alpha feature lab", tier: "standard" }); var c = modal.querySelector("[data-alpha-close]"); if (c) c.focus(); }
   function closeLab() { if (modal) modal.hidden = true; var b = document.getElementById("alphaLensButton"); if (b) b.focus(); }
-  function setLens(t) { if (TIER_N[t] == null) return; state.lens = t; save(); record("lens.change", { id: "tier-lens", name: "Tier lens", tier: t }, t); applyLens(); openLab(); }
+  function setLens(t) { if (TIER_N[t] == null) return; state.lens = t; save(); record("lens.change", { id: "tier-lens", name: "Tier lens", tier: t }); applyLens(); openLab(); }
   function applyLens() { document.documentElement.setAttribute("data-alpha-lens", state.lens); document.documentElement.setAttribute("data-alpha-progressive", state.progressive ? "on" : "off"); var b = document.getElementById("alphaLensButton"); if (b) { b.textContent = state.lens === "standard" ? "STD" : state.lens.toUpperCase(); b.setAttribute("aria-label", "Alpha feature lens: " + TIER_LABEL[state.lens]); } markFeatures(); try { window.dispatchEvent(new CustomEvent("bunnyalpha:lenschange", { detail: { lens: state.lens } })); } catch (e) {} }
   var marking = false;
   function markFeatures() { if (marking) return; marking = true; var root = document.getElementById("main"); if (root) { var els = root.querySelectorAll("a,button,summary"); for (var i = 0; i < els.length; i++) { var el = els[i]; if (el.closest && el.closest("#alphaLab")) continue; var f = featureFor(el.textContent, el.getAttribute("href") || el.getAttribute("data-href") || ""); el.setAttribute("data-alpha-tier", f.tier); if (f.tier !== "standard") el.setAttribute("data-alpha-tier-label", TIER_LABEL[f.tier]); else el.removeAttribute("data-alpha-tier-label"); el.classList.toggle("alpha-future", state.progressive && TIER_N[f.tier] > TIER_N[state.lens]); } } marking = false; }
@@ -84,11 +98,10 @@
   function onModal(e) { var t = e.target; if (!t || !t.closest) return; var x = t.closest("[data-alpha-close],[data-alpha-lens],[data-alpha-export],[data-alpha-reset],[data-alpha-open]"); if (x) { if (x.hasAttribute("data-alpha-close")) closeLab(); else if (x.hasAttribute("data-alpha-lens")) setLens(x.getAttribute("data-alpha-lens")); else if (x.hasAttribute("data-alpha-export")) x.getAttribute("data-alpha-export") === "csv" ? exportCsv() : exportJson(); else if (x.hasAttribute("data-alpha-reset")) { if (confirm("Clear the local alpha usage history for this app?")) { state.events = []; save(); openLab(); } } else if (x.hasAttribute("data-alpha-open")) { var f = features.filter(function (z) { return z.id === x.getAttribute("data-alpha-open"); })[0]; record("feature.open", f, "Alpha feature map"); closeLab(); } return; }
     if (t.hasAttribute("data-alpha-progressive")) { state.progressive = !!t.checked; save(); applyLens(); }
     if (t.hasAttribute("data-alpha-ready")) { state.ready[t.getAttribute("data-alpha-ready")] = !!t.checked; save(); record("readiness.change", { id: "readiness", name: "Cross-app readiness board", tier: "pro" }, t.getAttribute("data-alpha-ready") + "=" + (!!t.checked)); openLab(); }
-    if (t.hasAttribute("data-alpha-tester")) { state.tester = clean(t.value); save(); }
   }
-  function observeClick(e) { var el = e.target && e.target.closest ? e.target.closest("a,button,[role=button]") : null; if (!el || el.closest("#alphaLab") || el.id === "alphaLensButton") return; var f = featureFor(el.textContent, el.getAttribute("href") || el.getAttribute("data-href") || ""); record("feature.open", f, clean(el.textContent)); }
-  function screenView() { var f = featureFor("", route()); record("screen.view", f, document.title); setTimeout(markFeatures, 30); }
-  function init() { addButton(); applyLens(); document.addEventListener("click", observeClick, true); document.addEventListener("change", function (e) { if (e.target && e.target.closest && e.target.closest("#alphaLab")) onModal(e); }); document.addEventListener("input", function (e) { if (e.target && e.target.hasAttribute && e.target.hasAttribute("data-alpha-tester")) { state.tester = clean(e.target.value); save(); } }); document.addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest("#alphaLab")) onModal(e); }); window.addEventListener("hashchange", screenView); document.addEventListener("keydown", function (e) { if (e.key === "Escape" && modal && !modal.hidden) closeLab(); }); var main = document.getElementById("main"); if (main && window.MutationObserver) new MutationObserver(function () { setTimeout(markFeatures, 0); }).observe(main, { childList: true, subtree: true }); screenView(); }
-  window.BunnyAlpha = { features: features, summary: summary, classify: featureFor, state: function () { return state; }, open: openLab, setLens: setLens };
+  function observeClick(e) { var el = e.target && e.target.closest ? e.target.closest("a,button,[role=button]") : null; if (!el || el.closest("#alphaLab") || el.id === "alphaLensButton") return; var f = featureFor(el.textContent, el.getAttribute("href") || el.getAttribute("data-href") || ""); record("feature.open", f); }
+  function screenView() { var f = featureFor("", route()); record("screen.view", f); setTimeout(markFeatures, 30); }
+  function init() { addButton(); applyLens(); document.addEventListener("click", observeClick, true); document.addEventListener("change", function (e) { if (e.target && e.target.closest && e.target.closest("#alphaLab")) onModal(e); }); document.addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest("#alphaLab")) onModal(e); }); window.addEventListener("hashchange", screenView); document.addEventListener("keydown", function (e) { if (e.key === "Escape" && modal && !modal.hidden) closeLab(); }); var main = document.getElementById("main"); if (main && window.MutationObserver) new MutationObserver(function () { setTimeout(markFeatures, 0); }).observe(main, { childList: true, subtree: true }); screenView(); }
+  window.BunnyAlpha = { features: features, summary: summary, classify: featureFor, state: function () { return state; }, open: openLab, setLens: setLens, clear: function () { state = fresh(); save(); applyLens(); } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

@@ -9,7 +9,7 @@ self.addEventListener("fetch", function (e) {
   var r = e.request, u = new URL(r.url);
   if (r.method === "POST" && u.pathname === "/share-target") { e.respondWith(shareIn(r)); return; }
   if (r.method !== "GET" || u.origin !== self.location.origin) return;            // weather, maps and the rest go straight to the network
-  if (r.mode === "navigate") { e.respondWith(fetch(r).then(function (res) { var cp = res.clone(); caches.open(CACHE).then(function (c) { c.put("/index.html", cp); }); return res; }).catch(function () { return caches.match("/index.html"); })); return; }
+  if (r.mode === "navigate") { e.respondWith(fetch(r).then(function (res) { if (res.ok && /text\/html/i.test(res.headers.get("content-type") || "") && (u.pathname === "/" || u.pathname === "/index.html")) { var cp = res.clone(); caches.open(CACHE).then(function (c) { c.put("/index.html", cp); }); } return res; }).catch(function () { return caches.match("/index.html"); })); return; }
   e.respondWith(caches.match(r).then(function (hit) { return hit || fetch(r).then(function (res) { if (res.ok && /\/(js|icons)\//.test(u.pathname)) { var cp = res.clone(); caches.open(CACHE).then(function (c) { c.put(r, cp); }); } return res; }); }));
 });
 function shareIn(req) { // GPX files and links shared from other apps land here, then the app picks them up
