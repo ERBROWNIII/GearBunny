@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "description": "GearBunny GearBunny is part of the Go Bunnies family.",
   "scripts": {
+    "build": "node scripts/build.cjs",
+    "preview": "node scripts/preview.cjs",
     "test": "node tests/run-offline.cjs && node tests/consolidated-ui-smoke.cjs . && node tests/review-regressions.cjs",
+    "test:build": "npm run build && node --test tests/build.spec.cjs",
     "test:browser": "playwright test"
   },
   "type": "commonjs",

@@ -7,6 +7,15 @@ async function sample(page) {
   await expect(page.getByRole('heading', { name: 'What matters now' })).toBeVisible();
 }
 
+async function workerReady(page) {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+    }
+  });
+}
+
 for (const viewport of [{ width: 320, height: 640 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
   test(`sample navigation fits ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -30,21 +39,304 @@ test('service worker serves a fresh navigation and shell assets offline', async 
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await sample(page);
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) {
-      await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
-    }
-  });
+  await workerReady(page);
   const cached = await page.evaluate(async () => {
-    const cache = await caches.open('gearbunny-2026-12-12e');
-    return Promise.all(['/index.html', '/app.css?v=2026-12-12e', '/js/core.js?v=2026-12-12e'].map(url => cache.match(url).then(Boolean)));
+    const name = (await caches.keys()).find(key => /^gearbunny-[a-f0-9]{20}$/.test(key));
+    const cache = await caches.open(name);
+    const urls = ['/index.html', ...Array.from(document.querySelectorAll('script[src], link[rel="stylesheet"]'), element => element.src || element.href)];
+    return Promise.all(urls.map(url => cache.match(url).then(Boolean)));
   });
-  expect(cached).toEqual([true, true, true]);
+  expect(cached.length).toBeGreaterThan(20);
+  expect(cached.every(Boolean)).toBe(true);
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'What matters now' })).toBeVisible();
   await page.getByRole('link', { name: 'Open hub' }).click();
   await expect(page.getByText('One calm place for the activity')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('production responses enforce security, MIME and update headers without SPA rewrites', async ({ request }) => {
+  const home = await request.get('/');
+  expect(home.status()).toBe(200);
+  expect(home.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(home.headers()['x-content-type-options']).toBe('nosniff');
+  expect(home.headers()['x-frame-options']).toBe('DENY');
+  expect(home.headers()['cache-control']).toBe('no-cache');
+  const worker = await request.get('/sw.js');
+  expect(worker.headers()['content-type']).toContain('javascript');
+  expect(worker.headers()['cache-control']).toBe('no-cache');
+  expect(worker.headers()['service-worker-allowed']).toBe('/');
+  const manifest = await request.get('/manifest.webmanifest');
+  expect(manifest.headers()['content-type']).toBe('application/manifest+json');
+  expect(manifest.headers()['cache-control']).toBe('no-cache');
+  expect((await request.get('/missing.js')).status()).toBe(404);
+  expect((await request.post('/share-target')).status()).toBe(405);
+});
+
+test('installed shell cold-starts at the PWA URL offline with saved data and all install icons', async ({ page, context }) => {
+  await sample(page);
+  await workerReady(page);
+  const manifest = await page.evaluate(async () => {
+    S.gear[0].name = 'Offline readiness bike';
+    if (!save()) throw new Error('Unable to persist sample gear');
+    return fetch('/manifest.webmanifest').then(response => response.json());
+  });
+  await page.close();
+  await context.setOffline(true);
+  const cold = await context.newPage();
+  const errors = [];
+  cold.on('pageerror', error => errors.push(error.message));
+  await cold.goto(manifest.start_url);
+  await expect(cold.getByRole('heading', { name: 'What matters now' })).toBeVisible();
+  await cold.goto('/#/shed');
+  await expect(cold.getByText('Offline readiness bike', { exact: true }).first()).toBeVisible();
+  for (const icon of manifest.icons) {
+    expect(await cold.evaluate(async url => (await fetch(url)).ok, '/' + icon.src)).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('installed share target accepts a GPX file and link offline', async ({ page, context }) => {
+  await sample(page);
+  await workerReady(page);
+  await context.setOffline(true);
+  const result = await page.evaluate(async () => {
+    const form = new FormData();
+    form.set('title', 'Evening ride');
+    form.set('url', 'https://example.com/route');
+    form.set('route', new File(['<gpx version="1.1"></gpx>'], 'ride.gpx', { type: 'application/gpx+xml' }));
+    const response = await fetch('/share-target', { method: 'POST', body: form, redirect: 'manual' });
+    const cache = await caches.open('gb-share');
+    const record = await cache.match('/gb-share/last.json');
+    return { type: response.type, record: await record.json() };
+  });
+  expect(result.type).toBe('opaqueredirect');
+  expect(result.record).toEqual({
+    text: 'Evening ride https://example.com/route',
+    files: [{ name: 'ride.gpx', text: '<gpx version="1.1"></gpx>' }]
+  });
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`sample screens have no serious or critical accessibility violations in ${theme} mode`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    await sample(page);
+    for (const hash of ['today', 'hub', 'settings']) {
+      await page.goto('/#/' + hash);
+      await expect(page.locator('main')).not.toBeEmpty();
+      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+      expect(results.violations.filter(v => ['serious', 'critical'].includes(v.impact)), hash).toEqual([]);
+    }
+  });
+}
+
+async function activationPreservesUserStores({ page }) {
+  await sample(page);
+  await workerReady(page);
+  await page.goto('/#/gobunnies/wallet');
+  await page.locator('[data-gbc-field="vault-pass"]').fill('activation test passphrase');
+  await page.locator('[data-gbc-field="vault-pass2"]').fill('activation test passphrase');
+  await page.getByRole('button', { name: 'Create encrypted wallet' }).click();
+  await page.locator('[data-gbc-field="record-title"]').fill('Activation regression document');
+  await page.getByRole('button', { name: 'Encrypt and save' }).click();
+  await expect(page.locator('.gbc-record')).toContainText('Activation regression document');
+  await page.getByRole('button', { name: 'Lock now' }).click();
+
+  // Stop forecast/reminder saves before taking byte-for-byte storage snapshots.
+  await page.goto('/LICENSES.txt');
+  await workerReady(page);
+  const result = await page.evaluate(async () => {
+    async function walletRecords() {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('go-bunnies-secure-v1', 1);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      try {
+        return await new Promise((resolve, reject) => {
+          const transaction = db.transaction('records');
+          const request = transaction.objectStore('records').getAll();
+          transaction.oncomplete = () => resolve(request.result);
+          transaction.onabort = () => reject(transaction.error);
+          transaction.onerror = () => reject(transaction.error);
+        });
+      } finally { db.close(); }
+    }
+    const keys = await caches.keys();
+    const current = keys.find(key => /^gearbunny-[a-f0-9]{20}$/.test(key));
+    if (!current) throw new Error('No installed application shell');
+    const active = await caches.open(current);
+    for (const name of ['gearbunny-previous-release', 'gearbunny-2026-12-11a', 'gearbunny-00000000000000000000']) {
+      const stale = await caches.open(name);
+      for (const request of await active.keys()) await stale.put(request, await active.match(request));
+    }
+    await caches.open('gb-share').then(cache => cache.put('/gb-share/last.json', new Response('{"text":"pending route"}')));
+    for (const name of ['another-app', 'gearbunny-user-data']) {
+      await caches.open(name).then(cache => cache.put('/user-record', new Response('keep this record')));
+    }
+    const saved = localStorage.getItem('gearbunny_v1');
+    const config = localStorage.getItem('go_bunnies_gear_consolidated_v1');
+    const wallet = await walletRecords();
+    const shell = await active.match('/index.html').then(response => response.text());
+    const changed = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+    const registration = await navigator.serviceWorker.register('/sw.js?upgrade-check=1');
+    const worker = registration.installing || registration.waiting || registration.active;
+    if (worker.state !== 'activated') {
+      await new Promise(resolve => worker.addEventListener('statechange', function activated() {
+        if (worker.state === 'activated') { worker.removeEventListener('statechange', activated); resolve(); }
+      }));
+    }
+    await changed;
+    return {
+      keys: await caches.keys(),
+      saved: localStorage.getItem('gearbunny_v1') === saved,
+      share: await caches.open('gb-share').then(cache => cache.match('/gb-share/last.json')).then(response => response.text()),
+      configSaved: localStorage.getItem('go_bunnies_gear_consolidated_v1') === config,
+      wallet,
+      walletSaved: JSON.stringify(await walletRecords()) === JSON.stringify(wallet),
+      shellSaved: await caches.open(current).then(cache => cache.match('/index.html')).then(response => response.text()) === shell,
+      unrelated: await Promise.all(['another-app', 'gearbunny-user-data'].map(name =>
+        caches.open(name).then(cache => cache.match('/user-record')).then(response => response && response.text())))
+    };
+  });
+  expect(result.keys.some(key => /^gearbunny-[a-f0-9]{20}$/.test(key))).toBe(true);
+  expect(result.keys).not.toContain('gearbunny-previous-release');
+  expect(result.keys).toEqual(expect.arrayContaining(['gb-share', 'another-app']));
+  expect(result.saved).toBe(true);
+  expect(JSON.parse(result.share).text).toBe('pending route');
+  expect(result.keys).not.toContain('gearbunny-2026-12-11a');
+  expect(result.keys).not.toContain('gearbunny-00000000000000000000');
+  expect(result.keys).toContain('gearbunny-user-data');
+  expect(result.unrelated).toEqual(['keep this record', 'keep this record']);
+  expect(result.shellSaved).toBe(true);
+  expect(result.configSaved).toBe(true);
+  expect(result.wallet).toHaveLength(1);
+  expect(result.wallet[0].box.iv).toBeTruthy();
+  expect(result.wallet[0].box.data).toBeTruthy();
+  expect(JSON.stringify(result.wallet)).not.toContain('Activation regression document');
+  expect(result.walletSaved).toBe(true);
+  await page.context().setOffline(true);
+  await page.goto('/#/gobunnies/wallet');
+  await page.locator('[data-gbc-field="vault-pass"]').fill('activation test passphrase');
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(page.locator('.gbc-record')).toContainText('Activation regression document');
+}
+
+test('worker activation removes only obsolete app shells and preserves user stores', activationPreservesUserStores);
+
+test('worker activation storage snapshots are isolated from delayed forecast saves', async ({ page }) => {
+  let forecastRequests = 0;
+  await page.exposeFunction('forecastRequested', () => { forecastRequests++; });
+  await page.addInitScript(() => {
+    let releaseForecast, forecastSaved, pending = false, released = false;
+    const forecast = new Promise(resolve => { releaseForecast = resolve; });
+    const saved = new Promise(resolve => { forecastSaved = resolve; });
+    window.__fetch = async () => {
+      pending = true;
+      await window.forecastRequested();
+      await forecast;
+      return new Response(JSON.stringify({ hourly: { time: [] } }));
+    };
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      setItem.call(this, key, value);
+      if (released && key === 'gearbunny_v1') forecastSaved();
+    };
+    const register = ServiceWorkerContainer.prototype.register;
+    ServiceWorkerContainer.prototype.register = async function (url, options) {
+      if (url.includes('upgrade-check') && pending) {
+        released = true;
+        releaseForecast();
+        await saved;
+      }
+      return register.call(this, url, options);
+    };
+  });
+  await activationPreservesUserStores({ page });
+  expect(forecastRequests).toBeGreaterThan(0);
+});
+
+test('person dialog supports keyboard focus, tab wrapping and Escape', async ({ page }) => {
+  await sample(page);
+  const trigger = page.getByRole('button', { name: /Switch person/ });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: /Who's using/ });
+  await expect(dialog).toBeVisible();
+  const buttons = dialog.getByRole('button');
+  await expect(buttons.first()).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(buttons.last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(buttons.first()).toBeFocused();
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(results.violations.filter(v => ['serious', 'critical'].includes(v.impact))).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await page.getByRole('link', { name: 'Shed', exact: true }).click();
+  await expect(page).toHaveURL(/#\/shed$/);
+});
+
+test('mood dialog wraps focus from the selected radio', async ({ page }) => {
+  await sample(page);
+  const gearId = await page.evaluate(() => S.gear[0].id);
+  await page.goto('/#/gear/' + gearId);
+  await page.locator('[data-act="mood-open"]').click();
+  const dialog = page.getByRole('dialog', { name: /'s mood/ });
+  const radios = dialog.getByRole('radio');
+  await expect(radios.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(radios.nth(1)).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button').last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(radios.nth(1)).toBeFocused();
+});
+
+test('dialog radio tab stops respect selection, eligibility and form ownership', async ({ page }) => {
+  await sample(page);
+  await page.evaluate(() => openSheet(`
+    <h2>Radio groups</h2>
+    <form>
+      <input type="radio" name="group[]" aria-label="First">
+      <input type="radio" name="group[]" aria-label="Selected" checked>
+    </form>
+    <form>
+      <input type="radio" name="group[]" aria-label="Disabled" disabled>
+      <input type="radio" name="group[]" aria-label="Unselected first">
+      <input type="radio" name="group[]" aria-label="Unselected second">
+    </form>
+    <button>Last</button>
+  `));
+  const dialog = page.getByRole('dialog', { name: 'Radio groups' });
+  const selected = dialog.getByRole('radio', { name: 'Selected', exact: true });
+  await expect(selected).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button', { name: 'Last' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(selected).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('radio', { name: 'Unselected first' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Last' })).toBeFocused();
+
+  await page.evaluate(() => openSheet(`
+    <h2>Final radio group</h2>
+    <button>First</button>
+    <input type="radio" name="choice" aria-label="Choice one">
+    <input type="radio" name="choice" aria-label="Choice two">
+  `));
+  const finalGroup = page.getByRole('dialog', { name: 'Final radio group' });
+  await expect(finalGroup.getByRole('button', { name: 'First' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(finalGroup.getByRole('radio', { name: 'Choice one' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(finalGroup.getByRole('radio', { name: 'Choice two' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(finalGroup.getByRole('button', { name: 'First' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(finalGroup.getByRole('radio', { name: 'Choice two' })).toBeFocused();
 });

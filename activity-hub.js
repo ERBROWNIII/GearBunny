@@ -28,7 +28,7 @@
   function cleanUrl(v) { if (typeof safeExternalUrl === "function") return safeExternalUrl(v); v = String(v || "").trim(); if (!v || /^(?:javascript|vbscript|data|file|blob|filesystem|about):/i.test(v)) return ""; return /^[a-z][a-z0-9+.-]*:/i.test(v) ? v : ""; }
   function urlFor(x) { return cleanUrl(hub().links[x.id]) || x.url; }
   function launchCard(x) {
-    return '<a class="hub-launch" href="' + esc(urlFor(x)) + '" target="_blank" rel="noopener noreferrer" aria-label="Open ' + esc(x.name) + ' (opens another app or website)"><span class="hub-launch-mark" aria-hidden="true">↗</span><span><b>' + esc(x.name) + '</b><small>' + esc(x.detail) + '</small></span></a>';
+    return '<a class="hub-launch" href="' + esc(urlFor(x)) + '" target="_blank" rel="noopener noreferrer" aria-description="Opens another app or website"><span class="hub-launch-mark" aria-hidden="true">↗</span><span><b>' + esc(x.name) + '</b><small>' + esc(x.detail) + '</small></span></a>';
   }
   function groups() {
     var names = [], out = "";
