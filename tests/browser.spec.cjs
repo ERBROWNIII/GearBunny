@@ -279,3 +279,64 @@ test('person dialog supports keyboard focus, tab wrapping and Escape', async ({ 
   await page.getByRole('link', { name: 'Shed', exact: true }).click();
   await expect(page).toHaveURL(/#\/shed$/);
 });
+
+test('mood dialog wraps focus from the selected radio', async ({ page }) => {
+  await sample(page);
+  const gearId = await page.evaluate(() => S.gear[0].id);
+  await page.goto('/#/gear/' + gearId);
+  await page.locator('[data-act="mood-open"]').click();
+  const dialog = page.getByRole('dialog', { name: /'s mood/ });
+  const radios = dialog.getByRole('radio');
+  await expect(radios.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(radios.nth(1)).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button').last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(radios.nth(1)).toBeFocused();
+});
+
+test('dialog radio tab stops respect selection, eligibility and form ownership', async ({ page }) => {
+  await sample(page);
+  await page.evaluate(() => openSheet(`
+    <h2>Radio groups</h2>
+    <form>
+      <input type="radio" name="group[]" aria-label="First">
+      <input type="radio" name="group[]" aria-label="Selected" checked>
+    </form>
+    <form>
+      <input type="radio" name="group[]" aria-label="Disabled" disabled>
+      <input type="radio" name="group[]" aria-label="Unselected first">
+      <input type="radio" name="group[]" aria-label="Unselected second">
+    </form>
+    <button>Last</button>
+  `));
+  const dialog = page.getByRole('dialog', { name: 'Radio groups' });
+  const selected = dialog.getByRole('radio', { name: 'Selected', exact: true });
+  await expect(selected).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button', { name: 'Last' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(selected).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('radio', { name: 'Unselected first' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Last' })).toBeFocused();
+
+  await page.evaluate(() => openSheet(`
+    <h2>Final radio group</h2>
+    <button>First</button>
+    <input type="radio" name="choice" aria-label="Choice one">
+    <input type="radio" name="choice" aria-label="Choice two">
+  `));
+  const finalGroup = page.getByRole('dialog', { name: 'Final radio group' });
+  await expect(finalGroup.getByRole('button', { name: 'First' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(finalGroup.getByRole('radio', { name: 'Choice one' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(finalGroup.getByRole('radio', { name: 'Choice two' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(finalGroup.getByRole('button', { name: 'First' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(finalGroup.getByRole('radio', { name: 'Choice two' })).toBeFocused();
+});

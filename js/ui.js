@@ -84,7 +84,14 @@ function sendPeopleHtml(people) { if (!people.length) return '<p class="s">No ph
 
 /* ---------- sheet ---------- */
 var SHEET_FOCUS = null;
-function sheetFocusables() { return $$('a[href],button,input,select,textarea,[tabindex]', $("#sheetbox")).filter(function (el) { return !el.disabled && el.tabIndex >= 0 && el.getClientRects().length; }); }
+function sheetFocusables() {
+  var items = $$('a[href],button,input,select,textarea,[tabindex]', $("#sheetbox")).filter(function (el) { return !el.matches(":disabled") && el.tabIndex >= 0 && el.getClientRects().length; });
+  return items.filter(function (el) {
+    if (el.tagName !== "INPUT" || el.type !== "radio" || !el.name) return true;
+    var group = items.filter(function (item) { return item.tagName === "INPUT" && item.type === "radio" && item.name === el.name && item.form === el.form; });
+    return el === (group.find(function (item) { return item.checked; }) || group[0]);
+  });
+}
 function openSheet(html) {
   var sh = $("#sheet"), box = $("#sheetbox");
   if (sh.hidden) SHEET_FOCUS = document.activeElement;
