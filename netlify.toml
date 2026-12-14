@@ -1,0 +1,8 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+  # Review branches must not create deployments. Production builds follow owner approval/merge.
+  ignore = "test \"$CONTEXT\" != production"
+
+[build.environment]
+  NODE_VERSION = "24"

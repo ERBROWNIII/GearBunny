@@ -83,8 +83,35 @@ function openSend(o) { // o: {title, text, to (source id) | people [{name,phone}
 function sendPeopleHtml(people) { if (!people.length) return '<p class="s">No phone numbers on this list. Use Share… to pick a chat app, or add numbers under Crew › Text lists.</p>'; return '<div class="lbl">Recipients</div><div class="checks" role="group" aria-label="Recipients">' + people.map(function (p, i) { return pickBtn("to", i, p.name + (p.phone ? "" : " (no number)"), !!p.phone, !p.phone); }).join("") + "</div>"; }
 
 /* ---------- sheet ---------- */
-function openSheet(html) { var sh = $("#sheet"); $("#sheetbox").innerHTML = html; tidyText($("#sheetbox")); sh.hidden = false; hydratePhotos(); }
-function closeSheet() { var sh = $("#sheet"); if (sh) { sh.hidden = true; $("#sheetbox").innerHTML = ""; } }
+var SHEET_FOCUS = null;
+function sheetFocusables() { return $$('a[href],button,input,select,textarea,[tabindex]', $("#sheetbox")).filter(function (el) { return !el.disabled && el.tabIndex >= 0 && el.getClientRects().length; }); }
+function openSheet(html) {
+  var sh = $("#sheet"), box = $("#sheetbox");
+  if (sh.hidden) SHEET_FOCUS = document.activeElement;
+  box.innerHTML = html; tidyText(box); sh.hidden = false; hydratePhotos();
+  var heading = $("h2,h3", box);
+  box.setAttribute("aria-label", heading ? heading.textContent : "Gear Bunny dialog");
+  box.tabIndex = -1;
+  $$("#hdr,#main,#nav,#fab").forEach(function (el) { el.inert = true; });
+  (sheetFocusables()[0] || box).focus();
+  box.onkeydown = function (e) {
+    if (e.key === "Escape") { e.preventDefault(); closeSheet(); }
+    if (e.key !== "Tab") return;
+    var items = sheetFocusables(), first = items[0], last = items[items.length - 1];
+    if (!first) { e.preventDefault(); box.focus(); }
+    else if (e.shiftKey && (document.activeElement === first || document.activeElement === box)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+}
+function closeSheet() {
+  var sh = $("#sheet");
+  if (sh && !sh.hidden) {
+    sh.hidden = true; $("#sheetbox").innerHTML = "";
+    $$("#hdr,#main,#nav,#fab").forEach(function (el) { el.inert = false; });
+    if (SHEET_FOCUS && SHEET_FOCUS.isConnected) SHEET_FOCUS.focus();
+    SHEET_FOCUS = null;
+  }
+}
 
 /* ---------- location ---------- */
 function here(timeout) { return new Promise(function (res) { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(function (p) { res({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }); }, function () { res(null); }, { enableHighAccuracy: true, timeout: timeout || 8000, maximumAge: 60000 }); }); }
@@ -108,7 +135,7 @@ function alertsList(now) { now = now || NOW(); var out = [];
   reminders(now).filter(function (r) { return r.at <= new Date(now.getTime() + 36 * 36e5) && now - r.at < 12 * 36e5; }).forEach(function (r) { out.push({ when: r.at, title: r.title, body: r.body, url: r.url, now: r.at <= now }); });
   sendPromptsDue(now).forEach(function (p) { out.push({ when: new Date(p.at), title: p.label, body: p.text.slice(0, 80), url: "#/send/" + p.id, now: true }); });
   return out.sort(function (a, b) { return a.when - b.when; }); }
-function updateBell() { var n = alertsList().filter(function (x) { return x.now; }).length + S.signals.filter(function (s) { return !s.seen; }).length; var b = $("#belln"); if (b) b.textContent = n ? String(n) : ""; }
+function updateBell() { var n = alertsList().filter(function (x) { return x.now; }).length + S.signals.filter(function (s) { return !s.seen; }).length; var b = $("#belln"); if (b) b.textContent = n ? String(n) : ""; var bell = $("#bell"); if (bell) bell.setAttribute("aria-label", n ? "Reminders: " + n : "Reminders"); }
 
 /* ---------- router ---------- */
 var NAVKEY = { today: "today", kid: "today", shed: "shed", gear: "shed", gearedit: "shed", plan: "plan", week: "plan", act: "plan", actedit: "plan", prep: "plan", crew: "crew", crewedit: "crew", lists: "crew", listedit: "crew", family: "crew", team: "crew", person: "crew", more: "more" };
@@ -122,7 +149,7 @@ function route() {
   document.body.className = r.mode || ""; applyTheme();
   $("#main").innerHTML = r.body || ""; $("#title").textContent = r.title || ""; $("#wm").hidden = !!r.title;
   var bk = $("#back"); if (r.back) { bk.hidden = false; bk.setAttribute("href", r.back); } else bk.hidden = true;
-  var w = $("#who"); w.textContent = S.people.length > 1 && S.setupDone ? (active() || {}).name + " ▾" : "";
+  var w = $("#who"); w.textContent = S.people.length > 1 && S.setupDone ? (active() || {}).name + " ▾" : ""; w.setAttribute("aria-label", w.textContent ? w.textContent + " - Switch person" : "Switch person");
   $("#fab").hidden = !(r.fab && S.setupDone); $("#nav").hidden = name === "welcome";
   var nk = NAVKEY[name] || ""; $$("#nav a").forEach(function (a) { var on = a.getAttribute("data-k") === nk; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); if (document.activeElement === a) a.blur(); });
   tidyText($("#main")); fitText($("#main")); if (!r.keepScroll) window.scrollTo(0, 0); hydratePhotos(); updateBell();

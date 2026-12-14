@@ -3,7 +3,14 @@ const required = [
   'sample navigation fits 768px',
   'sample navigation fits 1440px',
   'onboarding has no serious or critical accessibility violations',
-  'service worker serves a fresh navigation and shell assets offline'
+  'service worker serves a fresh navigation and shell assets offline',
+  'production responses enforce security, MIME and update headers without SPA rewrites',
+  'installed shell cold-starts at the PWA URL offline with saved data and all install icons',
+  'installed share target accepts a GPX file and link offline',
+  'sample screens have no serious or critical accessibility violations in light mode',
+  'sample screens have no serious or critical accessibility violations in dark mode',
+  'worker activation removes only obsolete app shells and preserves user stores',
+  'person dialog supports keyboard focus, tab wrapping and Escape'
 ];
 
 module.exports = class MandatoryReporter {

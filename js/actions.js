@@ -333,6 +333,6 @@ function init() {
   try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) {}
   if (!readShareTarget()) route();
   setInterval(checkReminders, 60000); setTimeout(checkReminders, 3000);
-  if ("serviceWorker" in navigator && location.protocol !== "file:") { navigator.serviceWorker.register("sw.js").catch(function () {}); navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.go) go(e.data.go); }); }
+  if ("serviceWorker" in navigator && location.protocol !== "file:") { navigator.serviceWorker.register("sw.js").catch(function (error) { console.error("Gear Bunny offline setup failed", error); toast("Offline setup failed. Reconnect and reload before going offline."); }); navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.go) go(e.data.go); }); }
 }
 if (typeof window !== "undefined" && !window.__NO_INIT) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init(); }
