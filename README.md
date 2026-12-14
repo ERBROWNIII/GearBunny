@@ -75,8 +75,12 @@ keyboard dialog entry/trapping/exit, HTTP security/update headers, all shell
 scripts/styles, all manifest icons, offline reload and a new-page offline
 launch at the manifest start URL with saved data, and offline GPX/link intake
 through the POST share target. Worker replacement checks
-that obsolete app caches are removed while pending shares, unrelated caches,
-and local records remain intact. These are automated Chromium checks, not the
+that obsolete app caches are removed while pending shares, unrelated cache
+contents (including caches sharing the `gearbunny-` prefix), local records,
+and encrypted wallet records/configuration remain intact. Activation snapshots
+use a same-origin non-app document so forecast/reminder saves cannot race the
+byte-for-byte comparisons; a delayed-forecast regression guards that isolation.
+These are automated Chromium checks, not the
 physical-device and assistive-technology release matrix. This repository has
 no Android project to compile; Android compilation remains a release gate.
 GitHub branch protection must separately require the workflow's `web` check.
@@ -137,7 +141,8 @@ street-map tiles, external apps/websites, and sending messages still need
 their normal connectivity/platform support. Missing live data is not
 invented. A failed worker registration reports that offline setup failed.
 New shells install before activation, and activation cleans only old
-`gearbunny-` shell caches, not wallet records or pending shares. Revisit/reload
+`gearbunny-` caches containing both the cached app HTML and core script, not
+other caches, wallet records, or pending shares. Revisit/reload
 online after an update before relying on the new version offline.
 Online HTML from a different build cannot overwrite the currently installed
 offline HTML before that build's worker has installed its matching assets.

@@ -10,6 +10,7 @@ const required = [
   'sample screens have no serious or critical accessibility violations in light mode',
   'sample screens have no serious or critical accessibility violations in dark mode',
   'worker activation removes only obsolete app shells and preserves user stores',
+  'worker activation storage snapshots are isolated from delayed forecast saves',
   'person dialog supports keyboard focus, tab wrapping and Escape'
 ];
 
@@ -31,7 +32,7 @@ module.exports = class MandatoryReporter {
     }
     for (const test of tests) {
       for (const run of test.results) {
-        for (const error of run.errors) console.error(error.message || error);
+        for (const error of run.errors) console.error(error.stack || error.message || error);
       }
     }
     console.log(`Browser test run: ${result.status}`);

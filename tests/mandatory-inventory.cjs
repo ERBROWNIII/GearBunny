@@ -68,6 +68,7 @@ const browser = [
   'sample screens have no serious or critical accessibility violations in light mode',
   'sample screens have no serious or critical accessibility violations in dark mode',
   'worker activation removes only obsolete app shells and preserves user stores',
+  'worker activation storage snapshots are isolated from delayed forecast saves',
   'person dialog supports keyboard focus, tab wrapping and Escape'
 ];
 const listing = run([require.resolve('@playwright/test/cli'), 'test', 'tests/browser.spec.cjs', '--list']);

@@ -132,18 +132,54 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-test('worker activation removes only obsolete app shells and preserves user stores', async ({ page }) => {
+async function activationPreservesUserStores({ page }) {
   await sample(page);
   await workerReady(page);
+  await page.goto('/#/gobunnies/wallet');
+  await page.locator('[data-gbc-field="vault-pass"]').fill('activation test passphrase');
+  await page.locator('[data-gbc-field="vault-pass2"]').fill('activation test passphrase');
+  await page.getByRole('button', { name: 'Create encrypted wallet' }).click();
+  await page.locator('[data-gbc-field="record-title"]').fill('Activation regression document');
+  await page.getByRole('button', { name: 'Encrypt and save' }).click();
+  await expect(page.locator('.gbc-record')).toContainText('Activation regression document');
+  await page.getByRole('button', { name: 'Lock now' }).click();
+
+  // Stop forecast/reminder saves before taking byte-for-byte storage snapshots.
+  await page.goto('/LICENSES.txt');
+  await workerReady(page);
   const result = await page.evaluate(async () => {
+    async function walletRecords() {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('go-bunnies-secure-v1', 1);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      try {
+        return await new Promise((resolve, reject) => {
+          const transaction = db.transaction('records');
+          const request = transaction.objectStore('records').getAll();
+          transaction.oncomplete = () => resolve(request.result);
+          transaction.onabort = () => reject(transaction.error);
+          transaction.onerror = () => reject(transaction.error);
+        });
+      } finally { db.close(); }
+    }
     const keys = await caches.keys();
     const current = keys.find(key => /^gearbunny-[a-f0-9]{20}$/.test(key));
+    if (!current) throw new Error('No installed application shell');
     const active = await caches.open(current);
-    const stale = await caches.open('gearbunny-previous-release');
-    for (const request of await active.keys()) await stale.put(request, await active.match(request));
+    for (const name of ['gearbunny-previous-release', 'gearbunny-2026-12-11a', 'gearbunny-00000000000000000000']) {
+      const stale = await caches.open(name);
+      for (const request of await active.keys()) await stale.put(request, await active.match(request));
+    }
     await caches.open('gb-share').then(cache => cache.put('/gb-share/last.json', new Response('{"text":"pending route"}')));
-    await caches.open('another-app');
+    for (const name of ['another-app', 'gearbunny-user-data']) {
+      await caches.open(name).then(cache => cache.put('/user-record', new Response('keep this record')));
+    }
     const saved = localStorage.getItem('gearbunny_v1');
+    const config = localStorage.getItem('go_bunnies_gear_consolidated_v1');
+    const wallet = await walletRecords();
+    const shell = await active.match('/index.html').then(response => response.text());
     const changed = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
     const registration = await navigator.serviceWorker.register('/sw.js?upgrade-check=1');
     const worker = registration.installing || registration.waiting || registration.active;
@@ -156,7 +192,13 @@ test('worker activation removes only obsolete app shells and preserves user stor
     return {
       keys: await caches.keys(),
       saved: localStorage.getItem('gearbunny_v1') === saved,
-      share: await caches.open('gb-share').then(cache => cache.match('/gb-share/last.json')).then(response => response.text())
+      share: await caches.open('gb-share').then(cache => cache.match('/gb-share/last.json')).then(response => response.text()),
+      configSaved: localStorage.getItem('go_bunnies_gear_consolidated_v1') === config,
+      wallet,
+      walletSaved: JSON.stringify(await walletRecords()) === JSON.stringify(wallet),
+      shellSaved: await caches.open(current).then(cache => cache.match('/index.html')).then(response => response.text()) === shell,
+      unrelated: await Promise.all(['another-app', 'gearbunny-user-data'].map(name =>
+        caches.open(name).then(cache => cache.match('/user-record')).then(response => response && response.text())))
     };
   });
   expect(result.keys.some(key => /^gearbunny-[a-f0-9]{20}$/.test(key))).toBe(true);
@@ -164,6 +206,56 @@ test('worker activation removes only obsolete app shells and preserves user stor
   expect(result.keys).toEqual(expect.arrayContaining(['gb-share', 'another-app']));
   expect(result.saved).toBe(true);
   expect(JSON.parse(result.share).text).toBe('pending route');
+  expect(result.keys).not.toContain('gearbunny-2026-12-11a');
+  expect(result.keys).not.toContain('gearbunny-00000000000000000000');
+  expect(result.keys).toContain('gearbunny-user-data');
+  expect(result.unrelated).toEqual(['keep this record', 'keep this record']);
+  expect(result.shellSaved).toBe(true);
+  expect(result.configSaved).toBe(true);
+  expect(result.wallet).toHaveLength(1);
+  expect(result.wallet[0].box.iv).toBeTruthy();
+  expect(result.wallet[0].box.data).toBeTruthy();
+  expect(JSON.stringify(result.wallet)).not.toContain('Activation regression document');
+  expect(result.walletSaved).toBe(true);
+  await page.context().setOffline(true);
+  await page.goto('/#/gobunnies/wallet');
+  await page.locator('[data-gbc-field="vault-pass"]').fill('activation test passphrase');
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(page.locator('.gbc-record')).toContainText('Activation regression document');
+}
+
+test('worker activation removes only obsolete app shells and preserves user stores', activationPreservesUserStores);
+
+test('worker activation storage snapshots are isolated from delayed forecast saves', async ({ page }) => {
+  let forecastRequests = 0;
+  await page.exposeFunction('forecastRequested', () => { forecastRequests++; });
+  await page.addInitScript(() => {
+    let releaseForecast, forecastSaved, pending = false, released = false;
+    const forecast = new Promise(resolve => { releaseForecast = resolve; });
+    const saved = new Promise(resolve => { forecastSaved = resolve; });
+    window.__fetch = async () => {
+      pending = true;
+      await window.forecastRequested();
+      await forecast;
+      return new Response(JSON.stringify({ hourly: { time: [] } }));
+    };
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      setItem.call(this, key, value);
+      if (released && key === 'gearbunny_v1') forecastSaved();
+    };
+    const register = ServiceWorkerContainer.prototype.register;
+    ServiceWorkerContainer.prototype.register = async function (url, options) {
+      if (url.includes('upgrade-check') && pending) {
+        released = true;
+        releaseForecast();
+        await saved;
+      }
+      return register.call(this, url, options);
+    };
+  });
+  await activationPreservesUserStores({ page });
+  expect(forecastRequests).toBeGreaterThan(0);
 });
 
 test('person dialog supports keyboard focus, tab wrapping and Escape', async ({ page }) => {

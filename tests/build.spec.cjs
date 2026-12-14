@@ -71,3 +71,55 @@ test('a navigation from another deploy cannot overwrite the installed offline sh
     if (sameBuild) assert.equal(writes[0][0], '/index.html');
   }
 });
+
+test('activation awaits shell-only cleanup and leaves current, user and unrelated caches untouched', async () => {
+  for (const script of [fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), read('sw.js')]) {
+    let activate, lifetime, claimed = false;
+    const deleted = [];
+    const stores = new Map();
+    const stale = ['gearbunny-2026-12-11a', 'gearbunny-00000000000000000000', 'gearbunny-previous-release'];
+    const worker = {
+      self: {
+        addEventListener(name, handler) { if (name === 'activate') activate = handler; },
+        clients: {
+          async claim() {
+            assert.deepEqual(deleted.slice().sort(), stale.slice().sort(), 'cleanup must finish before claiming clients');
+            claimed = true;
+          }
+        }
+      },
+      caches: {
+        async keys() { return [...stores.keys()]; },
+        async open(name) {
+          assert.ok(stores.has(name), `activation must not create cache ${name}`);
+          return {
+            async match(url, options = {}) {
+              return [...stores.get(name)].find(([key]) =>
+                options.ignoreSearch ? key.split('?')[0] === url : key === url)?.[1];
+            }
+          };
+        },
+        async delete(name) {
+          await new Promise(resolve => setImmediate(resolve));
+          deleted.push(name);
+          return stores.delete(name);
+        }
+      },
+      indexedDB: { deleteDatabase() { assert.fail('activation must not delete user databases'); } }
+    };
+    vm.runInNewContext(script, worker);
+    const shell = () => new Map([['/index.html', 'app HTML'], ['/js/core.js?v=old-build', 'app core']]);
+    stores.set(worker.CACHE, shell());
+    stale.forEach(name => stores.set(name, shell()));
+    stores.set('gb-share', new Map([['/gb-share/last.json', 'pending route']]));
+    stores.set('another-app', shell());
+    stores.set('gearbunny-user-data', new Map([['/index.html', 'user document']]));
+    stores.set('gearbunny-user-scripts', new Map([['/js/core.js?v=user', 'user script']]));
+    stores.set('gearbunny-empty', new Map());
+    const preserved = [...stores].filter(([name]) => !stale.includes(name));
+    activate({ waitUntil(promise) { lifetime = promise; } });
+    await lifetime;
+    assert.equal(claimed, true);
+    assert.deepEqual([...stores], preserved);
+  }
+});
