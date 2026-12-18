@@ -46,10 +46,13 @@ ACTS["add-chargeables"] = function (el) { var p = person(el.dataset.p), kinds = 
 ACTS.charged = function (el) { markCharged(el.dataset.id); done("Marked charged today"); };
 ACTS["mood-open"] = function (el) { var g = gear(el.dataset.id); sheetForm("mood", 'data-id="' + g.id + '"', "<h2>" + esc(g.name) + "'s status</h2>" + '<div class="lbl">Set it yourself, or let status follow care, wear and the fix list.</div><div class="checks" style="flex-direction:column;align-items:stretch">' + [["", "Automatic status"]].concat(Object.keys(MOODS).map(function (k) { return [k, MOODS[k].label]; })).map(function (o) { return '<label><input type="radio" name="code" value="' + o[0] + '"' + (((g.mood && g.mood.code) || "") === o[0] ? " checked" : "") + ">" + (o[0] ? moodChip(o[0]) : "") + " " + esc(o[1]) + "</label>"; }).join("") + "</div>" + inp("note", "Note (optional)", g.mood ? g.mood.note : "", "text", 'placeholder="e.g. Resting till March"') + inp("until", "Back to automatic on (optional)", g.mood ? g.mood.until : "", "date")); };
 FORMS.mood = function (d, f) { setMood(f.dataset.id, d.code || null, d.note, d.until); closeSheet(); done("Mood updated"); };
-ACTS["home-need-remind"] = function (el) { S.dismissed["home-remind-" + el.dataset.id] = today(); done("We’ll remind you tomorrow"); };
+ACTS["home-charge-toggle"] = function (el) { var pid = el.dataset.p; HOME_CHARGE_OPEN[pid] = !HOME_CHARGE_OPEN[pid]; rerender(); var toggle = $$('.needs-charge-toggle').filter(function (x) { return x.dataset.p === pid; })[0]; if (toggle) toggle.focus(); };
+ACTS["home-need-open"] = function (el) { go(el.dataset.kind === "return" ? "#/rentals" : "#/shopping"); };
+ACTS["home-need-remind"] = function (el) { if (el.dataset.kind === "charges") homeChargeItems(NOW(), el.dataset.p).forEach(function (x) { S.dismissed["home-remind-charge-" + x.g.id] = today(); }); else S.dismissed["home-remind-" + el.dataset.id] = today(); done("We’ll remind you tomorrow"); };
 ACTS["home-need-done"] = function (el) {
   if (el.dataset.kind === "care") logCareDone(el.dataset.gear, el.dataset.care);
   else if (el.dataset.kind === "charge") markCharged(el.dataset.gear);
+  else if (el.dataset.kind === "charges") homeChargeItems(NOW(), el.dataset.p).forEach(function (x) { markCharged(x.g.id); });
   else if (el.dataset.kind === "restock") markBought(el.dataset.item);
   else if (el.dataset.kind === "return") { var r = S.rentals.filter(function (x) { return x.id === el.dataset.rental; })[0]; if (r) { r.status = "returned"; r.returnedAt = today(); } }
   else if (el.dataset.kind === "lend") { var g = gear(el.dataset.gear); if (g && g.lent) { gearHistory(g, "lend", "Back from " + g.lent.to); g.lent = null; } }

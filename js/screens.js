@@ -43,40 +43,52 @@ function lockersRow(p, lockers, lid) { // the sport drawings, prominent at the t
   return '<h3>' + (p.role === "me" ? "Your lockers" : esc(p.name) + "'s lockers") + '</h3><div class="scrollx lkrow" role="navigation" aria-label="Lockers">' + lockers.map(function (l) { var n = gearOf(p.id, l.id).filter(function (g) { return !g.chargeable; }).length;
     return '<a class="lkt' + (lid === l.id ? " on" : "") + '" href="#/shed/' + p.id + "/" + l.id + '"' + (lid === l.id ? ' aria-current="page"' : "") + '>' + tileIcon(l.icon, 64) + '<span>' + esc(l.name) + '</span><small>' + (n ? plural(n, "item") : "Empty") + "</small></a>"; }).join("") +
     '<a class="lkt" href="#/lockers/' + p.id + '"><span class="addbox">' + svgIcon("plus", 26) + '</span><span>Edit lockers</span><small>Add a sport</small></a></div>'; }
-function homeNeedCard(id, title, detail, icon, kind, attrs, g) {
-  var image = g ? phHtml(g) : '<div class="ph">' + svgIcon(icon || "warning", 28) + "</div>";
-  return '<article class="needs-card"><div class="needs-media">' + image + '</div><div class="needs-copy"><b>' + esc(title) + '</b><span>' + esc(detail) + '</span><div class="needs-actions"><button class="btn small" data-act="home-need-done" data-kind="' + kind + '" data-id="' + esc(id) + '"' + (attrs || "") + '>Done</button><button class="btn small ghost" data-act="home-need-remind" data-id="' + esc(id) + '">Remind me</button></div></div></article>';
+var HOME_CHARGE_OPEN = {};
+function homeNeedStatus(g, kind, pid) {
+  if (g) { var m = moodOf(g); return '<button type="button" class="status-button ' + m.code + '" data-act="mood-open" data-id="' + esc(g.id) + '" aria-label="' + esc(statusButtonLabel(g, m.code)) + '">' + statusMark(m.code) + '</button>'; }
+  if (kind === "charges") return '<button type="button" class="status-button" data-act="home-charge-toggle" data-p="' + esc(pid) + '" aria-label="Show charging items">!</button>';
+  return '<button type="button" class="status-button" data-act="home-need-open" data-kind="' + kind + '" aria-label="' + (kind === "return" ? "Open rentals" : "Open shopping list") + '">!</button>';
 }
+function homeNeedCard(id, title, detail, icon, kind, attrs, g, pid, extra) {
+  var image = g ? phHtml(g) : '<div class="ph">' + svgIcon(icon || "warning", 28) + "</div>";
+  var heading = kind === "charges" ? '<button type="button" class="link needs-charge-toggle" data-act="home-charge-toggle" data-p="' + esc(pid) + '" aria-expanded="' + !!HOME_CHARGE_OPEN[pid] + '">' + esc(title) + '</button>' : '<b>' + esc(title) + '</b>';
+  return '<article class="needs-card"' + (kind === "charges" ? ' data-act="home-charge-toggle" data-p="' + esc(pid) + '"' : "") + '><div class="needs-media">' + image + homeNeedStatus(g, kind, pid) + '</div><div class="needs-copy">' + heading + '<span>' + esc(detail) + '</span><div class="needs-actions"><button class="btn small" data-act="home-need-done" data-kind="' + kind + '" data-id="' + esc(id) + '"' + (attrs || "") + '>' + (kind === "charges" ? "Charged all" : "Done") + '</button><button class="btn small ghost" data-act="home-need-remind" data-kind="' + kind + '" data-id="' + esc(id) + '"' + (kind === "charges" ? ' data-p="' + esc(pid) + '"' : "") + '>Remind me</button></div>' + (extra || "") + '</div></article>';
+}
+function homeChargeItems(now, pid) { return chargeNudges(now).filter(function (x) { return x.g.personId === pid && S.dismissed["home-remind-charge-" + x.g.id] !== today(); }); }
 function homeNeeds(now, pid) {
   var out = [], remembered = function (id) { return S.dismissed["home-remind-" + id] === today(); };
+  function add(html, rank, time, count) { out.push({ html: html, rank: rank, time: time, count: count || 1 }); }
   S.gear.filter(function (g) { return !g.gone && g.personId === pid && !g.chargeable; }).forEach(function (g) {
     dueCare(g, now).forEach(function (x) {
       var id = "care-" + g.id + "-" + x.c.id;
-      if (!remembered(id)) out.push(homeNeedCard(id, g.name + " · " + x.c.name, x.i.state === "due" ? "Care is due · " + x.i.text : "Care soon · " + x.i.text, gearIconName(g), "care", ' data-gear="' + esc(g.id) + '" data-care="' + esc(x.c.id) + '"', g));
+      var ratio = Math.min(x.i.daysLeft === null ? Infinity : x.i.daysLeft / x.c.everyDays, x.i.useLeft === null ? Infinity : x.i.useLeft / x.c.everyUse);
+      if (!remembered(id)) add(homeNeedCard(id, g.name + " · " + x.c.name, x.i.state === "due" ? "Care is due · " + x.i.text : "Care soon · " + x.i.text, gearIconName(g), "care", ' data-gear="' + esc(g.id) + '" data-care="' + esc(x.c.id) + '"', g, pid), x.i.state === "due" ? 0 : 2, ratio);
     });
   });
-  chargeNudges(now).filter(function (x) { return x.g.personId === pid; }).forEach(function (x) {
-    var id = "charge-" + x.g.id;
-    if (!remembered(id)) out.push(homeNeedCard(id, x.g.name, x.title.replace(x.g.name + " was ", "") + " · " + x.body, gearIconName(x.g), "charge", ' data-gear="' + esc(x.g.id) + '"', x.g));
-  });
+  var charges = homeChargeItems(now, pid);
+  if (charges.length) {
+    var items = HOME_CHARGE_OPEN[pid] ? '<div class="charge-items">' + charges.map(function (x) { return '<div class="charge-item"><span>' + esc(x.g.name) + '</span><button class="btn small ghost" data-act="home-need-done" data-kind="charge" data-gear="' + esc(x.g.id) + '">Done</button></div>'; }).join("") + '</div>' : "";
+    add(homeNeedCard("charges-" + pid, "Charge tonight · " + plural(charges.length, "item"), "Tap to see the items", "power_bank", "charges", ' data-p="' + esc(pid) + '"', null, pid, items), 1, 0, charges.length);
+  }
   shoppingAll(now).forEach(function (x) {
     var id = "restock-" + x.id;
-    if (!remembered(id)) out.push(homeNeedCard(id, x.name, [x.reason, x.store].filter(Boolean).join(" · ") || "Add it to your next shop", "cart", "restock", ' data-item="' + esc(x.id) + '"'));
+    if (!remembered(id)) add(homeNeedCard(id, x.name, [x.reason, x.store].filter(Boolean).join(" · ") || "Add it to your next shop", "cart", "restock", ' data-item="' + esc(x.id) + '"', x.gearId ? gear(x.gearId) : null, pid), 2, 1);
   });
   rentalNudges(now).filter(function (x) { return x.id.indexOf("ret-") === 0 && x.level === "over"; }).forEach(function (x) {
     var id = "return-" + x.id, rentalId = x.id.slice(4);
-    if (!remembered(id)) out.push(homeNeedCard(id, x.title, x.body, "pass", "return", ' data-rental="' + esc(rentalId) + '"'));
+    if (!remembered(id)) add(homeNeedCard(id, x.title, x.body, "pass", "return", ' data-rental="' + esc(rentalId) + '"', null, pid), 0, (new Date(x.r.returnAt) - now) / 864e5);
   });
   S.gear.filter(function (g) { return !g.gone && g.personId === pid && g.lent; }).forEach(function (g) {
     var id = "lend-" + g.id;
-    if (!remembered(id)) out.push(homeNeedCard(id, g.name + " lent to " + g.lent.to, "Since " + fmtDate(g.lent.date, { plain: true }), gearIconName(g), "lend", ' data-gear="' + esc(g.id) + '"', g));
+    if (!remembered(id)) add(homeNeedCard(id, g.name + " lent to " + g.lent.to, "Since " + fmtDate(g.lent.date, { plain: true }), gearIconName(g), "lend", ' data-gear="' + esc(g.id) + '"', g, pid), 3, 0);
   });
-  return out;
+  return out.sort(function (a, b) { return a.rank - b.rank || a.time - b.time; });
 }
+function homeNeedsCount(needs) { return needs.reduce(function (n, x) { return n + x.count; }, 0); }
 SCREENS.shed = function (pid, lid) {
   var p = person(pid) || active(), lockers = LOCKERS.filter(function (l) { return (p.lockers || []).indexOf(l.id) >= 0 || gearOf(p.id, l.id).some(function (g) { return !g.chargeable; }); }), out = [sampleBanner()];
   var needs = homeNeeds(NOW(), p.id);
-  if (!lid && needs.length) out.push('<section class="needs-you"><h2>Needs you · ' + needs.length + '</h2>' + needs.join("") + "</section>");
+  if (!lid && needs.length) out.push('<section class="needs-you"><h2>Needs you · ' + homeNeedsCount(needs) + '</h2>' + needs.slice(0, 3).map(function (x) { return x.html; }).join("") + (needs.length > 3 ? '<a class="row needs-see-all" href="#/needs/' + encodeURIComponent(p.id) + '">See all ' + homeNeedsCount(needs) + ' ›</a>' : "") + "</section>");
   if (S.people.length > 1) out.push('<div class="scrollx">' + S.people.map(function (x) { return '<a class="chip' + (x.id === p.id ? " on" : "") + '" href="#/shed/' + x.id + '">' + esc(x.name) + "</a>"; }).join("") + "</div>");
   out.push(lockersRow(p, lockers, lid));
   if (lid && lockers.length) out.push('<div class="scrollx" role="navigation" aria-label="Filter"><a class="chip' + (!lid ? " on" : "") + '" href="#/shed/' + p.id + '">All</a>' + lockers.map(function (l) { return '<a class="chip' + (lid === l.id ? " on" : "") + '" href="#/shed/' + p.id + "/" + l.id + '">' + esc(l.name) + "</a>"; }).join("") + '<a class="chip' + (lid === "charge" ? " on" : "") + '" href="#/shed/' + p.id + '/charge">Chargeables</a></div>');
@@ -90,6 +102,7 @@ SCREENS.shed = function (pid, lid) {
   var gone = S.gear.filter(function (g) { return g.gone && g.personId === p.id; }); if (gone.length) out.push('<details class="more"><summary>Retired (' + gone.length + ")</summary>" + gone.map(function (g) { return gearRow(g, "Retired " + (g.gone || "")); }).join("") + "</details>");
   return { title: lid ? "Gear Shed" : "Shed", body: out.join(""), fab: true };
 };
+SCREENS.needs = function (pid) { var p = person(pid) || active(), needs = homeNeeds(NOW(), p.id); return { title: "Needs you", back: "#/shed/" + encodeURIComponent(p.id), body: '<section class="needs-you"><h2>Needs you · ' + homeNeedsCount(needs) + '</h2>' + (needs.length ? needs.map(function (x) { return x.html; }).join("") : '<div class="empty">Nothing needs your attention.</div>') + '</section>' }; };
 SCREENS.lockers = function (pid) { var p = person(pid) || active(); return { title: p.name + "'s lockers", back: "#/shed/" + p.id, body: '<form data-form="lockers" data-id="' + p.id + '"><p class="s">Tap a locker to add or remove it.</p>' + lockerPicker("lockers", p.lockers) + '<button class="btn wide mt">Save</button></form>' }; };
 
 /* ---------- one piece of gear ---------- */

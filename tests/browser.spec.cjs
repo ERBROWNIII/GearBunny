@@ -305,6 +305,7 @@ test('gear rows show a photo or initial and one status control', async ({ page }
 
 test('Needs you appears for upcoming care and hides when the gear is clear', async ({ page }) => {
   await sample(page);
+  await page.getByRole('link', { name: /See all \d+/ }).click();
   const lent = page.locator('.needs-card').filter({ hasText: 'Floor pump lent to Dan' });
   await expect(lent).toBeVisible();
   await lent.getByRole('button', { name: 'Done' }).click();
@@ -321,7 +322,7 @@ test('Needs you appears for upcoming care and hides when the gear is clear', asy
     g.meter = 135;
     save();
   });
-  await page.reload();
+  await page.goto('/#/shed');
   await expect(page.getByRole('heading', { name: 'Needs you · 1' })).toBeVisible();
   await expect(page.getByText('Lube chain', { exact: false }).first()).toBeVisible();
   await expect(page.locator('.needs-you')).not.toContainText('undefined');
@@ -330,6 +331,71 @@ test('Needs you appears for upcoming care and hides when the gear is clear', asy
   await page.evaluate(() => { S.gear.forEach(g => { g.care = []; }); S.dismissed = {}; save(); });
   await page.reload();
   await expect(page.locator('.needs-you')).toHaveCount(0);
+});
+
+test('Home shows three urgent needs and links to the complete list', async ({ page }) => {
+  await sample(page);
+  await page.evaluate(() => {
+    S.gear.forEach(g => { g.care = []; g.parts = []; g.life = null; g.chargeable = false; g.lent = null; });
+    S.stock = []; S.shopping = []; S.rentals = []; S.dismissed = {};
+    const g = S.gear.find(item => !item.gone);
+    g.meter = 100;
+    g.care = [
+      { id: 'later', name: 'Soon care', everyUse: 110, lastUse: 0 },
+      { id: 'due', name: 'Overdue care', everyUse: 90, lastUse: 0 },
+      { id: 'due2', name: 'Due care', everyUse: 100, lastUse: 0 },
+      { id: 'soon2', name: 'Another care', everyUse: 120, lastUse: 0 }
+    ];
+    save();
+  });
+  await page.reload();
+  await expect(page.locator('.needs-you .needs-card')).toHaveCount(3);
+  await expect(page.locator('.needs-you .needs-card').first()).toContainText('Overdue care');
+  await expect(page.getByRole('link', { name: 'See all 4 ›' })).toBeVisible();
+  await page.getByRole('link', { name: 'See all 4 ›' }).click();
+  await expect(page.locator('.needs-card')).toHaveCount(4);
+  await expect(page.getByText('Another care', { exact: false })).toBeVisible();
+});
+
+test('charging reminders are grouped and can be completed individually or all at once', async ({ page }) => {
+  await sample(page);
+  await page.getByRole('link', { name: /See all \d+/ }).click();
+  const card = page.locator('.needs-card').filter({ hasText: 'Charge tonight' });
+  await expect(card).toContainText('Charge tonight · 4 items');
+  await card.locator('.needs-copy > span').click();
+  await expect(card.getByRole('button', { name: /Charge tonight/ })).toBeFocused();
+  await expect(card.locator('.charge-item')).toHaveCount(4);
+  await card.locator('.charge-item').first().getByRole('button', { name: 'Done' }).click();
+  await expect(card).toContainText('Charge tonight · 3 items');
+  await expect(card.locator('.charge-item')).toHaveCount(3);
+  await card.getByRole('button', { name: 'Charged all' }).click();
+  await expect(card).toHaveCount(0);
+});
+
+test('reminding a charge group postpones its items without marking them charged', async ({ page }) => {
+  await sample(page);
+  await page.getByRole('link', { name: /See all \d+/ }).click();
+  const before = await page.evaluate(() => homeChargeItems(NOW(), active().id).map(x => [x.g.id, x.g.lastCharged]));
+  const card = page.locator('.needs-card').filter({ hasText: 'Charge tonight' });
+  await card.getByRole('button', { name: 'Remind me' }).click();
+  await expect(card).toHaveCount(0);
+  expect(await page.evaluate(ids => ids.map(([id]) => [id, gear(id).lastCharged]), before)).toEqual(before);
+  await page.evaluate(() => { Object.keys(S.dismissed).forEach(key => { if (key.startsWith('home-remind-charge-')) S.dismissed[key] = addDays(today(), -1); }); save(); });
+  await page.reload();
+  await expect(card).toContainText('Charge tonight · 4 items');
+});
+
+test('Needs you cards have accessible status buttons over their icons', async ({ page }) => {
+  await sample(page);
+  await page.getByRole('link', { name: /See all \d+/ }).click();
+  const cards = page.locator('.needs-card');
+  const count = await cards.count();
+  for (let i = 0; i < count; i++) {
+    await expect(cards.nth(i).locator('.needs-media button.status-button')).toHaveCount(1);
+  }
+  const care = cards.filter({ hasText: 'Gravel bike · Lube chain' });
+  await care.getByRole('button', { name: /Change status for Gravel bike/ }).click();
+  await expect(page.getByRole('dialog', { name: /Gravel bike's status/ })).toBeVisible();
 });
 
 test('care due soon sets the item status to Needs care', async ({ page }) => {

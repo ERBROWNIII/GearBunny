@@ -149,7 +149,7 @@ function alertsList(now) { now = now || NOW(); var out = [];
 function updateBell() { var n = alertsList().filter(function (x) { return x.now; }).length + S.signals.filter(function (s) { return !s.seen; }).length; var b = $("#belln"); if (b) b.textContent = n ? String(n) : ""; var bell = $("#bell"); if (bell) bell.setAttribute("aria-label", n ? "Reminders: " + n : "Reminders"); }
 
 /* ---------- router ---------- */
-var NAVKEY = { today: "shed", kid: "shed", shed: "shed", gear: "shed", gearedit: "shed", plan: "plan", week: "plan", act: "plan", actedit: "plan", prep: "plan", crew: "crew", crewedit: "crew", lists: "crew", listedit: "crew", family: "crew", team: "crew", person: "crew", more: "more" };
+var NAVKEY = { today: "shed", kid: "shed", shed: "shed", needs: "shed", gear: "shed", gearedit: "shed", plan: "plan", week: "plan", act: "plan", actedit: "plan", prep: "plan", crew: "crew", crewedit: "crew", lists: "crew", listedit: "crew", family: "crew", team: "crew", person: "crew", more: "more" };
 function route() {
   if (!S) load(); TIMERS.forEach(function (t) { clearInterval(t); }); TIMERS = []; closeSheet();
   var h = (location.hash || "#/shed").replace(/^#\/?/, ""), parts = h.split("/").map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }), name = parts[0] || "shed", args = parts.slice(1);

@@ -85,12 +85,19 @@ h3 .r{float:right;text-transform:none;letter-spacing:0;font-weight:600}
 .needs-you{margin:2px 0 14px}
 .needs-you h2{font-size:18px;margin:8px 0}
 .needs-card{display:flex;align-items:center;gap:10px;padding:10px;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:13px}
-.needs-media{flex:none}
+.needs-media{position:relative;flex:none;align-self:flex-start;margin:0 6px 6px 0}
 .needs-media .ph{width:48px;height:48px;border-radius:11px;font-size:22px}
+.needs-media .status-button{position:absolute;right:-7px;bottom:-7px;width:25px;height:25px;border:1px solid var(--navy);font-size:13px;text-decoration:none}
+.needs-media .status-button svg{width:15px;height:15px}
 .needs-copy{min-width:0;flex:1}
 .needs-copy>b,.needs-copy>span{display:block;overflow-wrap:anywhere}
 .needs-copy>b{font-size:14px;line-height:1.25}
 .needs-copy>span{font-size:12px;color:var(--mute);margin-top:2px}
+.needs-charge-toggle{display:block;text-align:left;font-size:14px;font-weight:800;line-height:1.25}
+.charge-items{margin-top:6px}
+.charge-item{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.charge-item .btn{flex:none;margin:3px 0;min-height:32px}
+.needs-see-all{font-weight:700;text-decoration:none;color:var(--ink)}
 .needs-actions{display:flex;gap:6px;margin-top:5px}
 .needs-actions .btn{flex:0 1 auto;margin:0;min-height:34px;padding:6px 9px;font-size:12px}
 .gear-row{align-items:center;gap:8px;padding:8px 9px}
