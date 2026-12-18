@@ -1,4 +1,4 @@
-# Gear Bunny Android debug review
+# Gear Bunny Android builds
 
 Uses the existing main-branch 2026-12-12e application, not Garage Bunny's UI or
 data model. The root web files, wallet encryption, storage keys, service worker,
@@ -37,11 +37,30 @@ Lint warnings are errors; no lint baseline or test suppression is added.
 Download **gearbunny-debug-N** from the successful Android workflow's artifacts:
 it contains `app-debug.apk`. **gearbunny-android-reports-N** holds lint/test
 reports. Both expire after seven days. Only Gradle's disposable debug signing
-is used; no signing secret, production keystore, release build, store upload,
-deployment, merge, or device install is part of this workflow. The debug
-application ID is `app.gobunny.gearbunny.debug`, isolated from a future
-`app.gobunny.gearbunny` production app. Fresh CI debug keys are not stable
-upgrade keys; back up synthetic records before replacing a review install.
+is used in the debug job, which does not receive signing secrets. Its application
+ID is `app.gobunny.gearbunny.debug`, separate from the signed release app.
+Fresh CI debug keys are not stable upgrade keys; back up synthetic records
+before replacing a review install.
+
+## Signed builds for testers
+
+After a successful Android workflow run on `main`, download the
+**gearbunny-release-N** artifact and install `app-release.apk`. These artifacts
+expire after 30 days. Later builds signed with the same upload key and a higher
+version number can update the release app in place and keep its records.
+Back up records before updating. The debug app is separate; its records do not
+automatically move to the release app. A different signing key cannot update
+the installed app.
+
+The separate release job runs after the debug checks pass, on pushes to `main`
+or manual runs targeting `main`, never on pull requests. It skips when signing
+secrets are missing. It uses the run number as the Android version code and
+publishes the signing certificate's public SHA-256 and SHA-1 fingerprints in
+the job summary. Re-running the same workflow run keeps the same version
+number; use a new run for an update. The key is held in a temporary file during
+the build and removed afterward. Restrict who can change and run workflows
+that access repository signing secrets. No store upload, deployment, merge,
+or device install is performed by the workflow.
 
 ## Native integrations
 
@@ -110,7 +129,7 @@ by commit.
 
 ## Security and release boundaries
 
-**This is a debug review candidate, not a production-certified wallet.** The
+**These are review builds, not a production-certified wallet.** The
 existing AES-GCM/PBKDF2 encrypted Race Wallet, encrypted backup format, legacy
 unlock compatibility, idle/background timers, stale-decrypt protections, restore
 rollback, attachment restrictions, generic notifications, and privacy fixes are

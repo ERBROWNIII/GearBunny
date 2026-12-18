@@ -38,7 +38,10 @@ export async function applyNative(android) {
   const gradle = path.join(android, 'app/build.gradle');
   let source = await fs.readFile(gradle, 'utf8');
   source = source.replace(/\n\/\/ gearbunny:quality\nandroid \{[\s\S]*?\n\}\n/, '');
-  source += `\n// gearbunny:quality\nandroid {\n    buildTypes {\n        debug {\n            applicationIdSuffix ".debug"\n            versionNameSuffix "-review"\n        }\n    }\n    lint {\n        abortOnError true\n        warningsAsErrors true\n    }\n}\n`;
+  const signing = ['GB_KEYSTORE_PATH', 'KEYSTORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD'].every(key => process.env[key]);
+  const release = signing ? `    def runNumber = System.getenv("GITHUB_RUN_NUMBER")\n    if (!(runNumber ==~ /[1-9][0-9]*/) || runNumber.toBigInteger() > 2100000000) {\n        throw new GradleException("A valid GITHUB_RUN_NUMBER is required for release signing")\n    }\n    defaultConfig {\n        versionCode runNumber.toInteger()\n    }\n    signingConfigs {\n        release {\n            storeFile file(System.getenv("GB_KEYSTORE_PATH"))\n            storePassword System.getenv("KEYSTORE_PASSWORD")\n            keyAlias System.getenv("KEY_ALIAS")\n            keyPassword System.getenv("KEY_PASSWORD")\n        }\n    }\n` : '';
+  const releaseType = signing ? `        release {\n            signingConfig signingConfigs.release\n        }\n` : '';
+  source += `\n// gearbunny:quality\nandroid {\n${release}    buildTypes {\n        debug {\n            applicationIdSuffix ".debug"\n            versionNameSuffix "-review"\n        }\n${releaseType}    }\n    lint {\n        abortOnError true\n        warningsAsErrors true\n    }\n}\n`;
   await fs.writeFile(gradle, source);
   const rootGradle = path.join(android, 'build.gradle');
   let project = await fs.readFile(rootGradle, 'utf8');

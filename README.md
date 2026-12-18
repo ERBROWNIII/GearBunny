@@ -90,8 +90,8 @@ require the workflow's `web` and Android `android` checks.
 See [README-ANDROID.md](README-ANDROID.md) for the reproducible Capacitor build,
 native integrations, security boundaries, and remaining device gates. The
 Android workflow uses Temurin JDK 21 and SDK 36, runs lint and native unit tests,
-and retains a debug APK for seven days. It does not sign production releases,
-publish, deploy, or merge.
+and retains a debug APK for seven days. A separate main/manual job can build a
+signed release APK; it does not publish to a store, deploy, or merge.
 
 ## Hosting
 
