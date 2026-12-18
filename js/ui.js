@@ -7,7 +7,10 @@ function go(h) { if (location.hash === h) route(); else location.hash = h; }
 function toast(t) { var el = $("#toast"); if (!el) return; el.textContent = t; el.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(function () { el.classList.remove("show"); }, 2400); }
 
 /* ---------- small HTML builders ---------- */
-function moodChip(code, txt) { return '<span class="mood ' + code + '"><i></i>' + esc(txt || MOODS[code].label) + "</span>"; }
+function statusMark(code) { return code === "ready" ? "✓" : code === "out" ? "→" : code === "care" ? '<span class="wrench-mark">' + svgIcon("wrench", 17) + "</span>" : code === "rest" ? "Zz" : "!"; }
+function statusSymbolText(code) { return code === "ready" ? "✓" : code === "out" ? "→" : code === "care" ? "wrench" : code === "rest" ? "Zz" : "!"; }
+function statusButtonLabel(g, code) { return statusSymbolText(code) + " · Change status for " + g.name + ": " + MOODS[code].label; }
+function moodChip(code, txt) { return '<span class="mood ' + code + '"><span class="status-symbol" aria-hidden="true">' + statusMark(code) + '</span>' + esc(txt || MOODS[code].label) + "</span>"; }
 function lockerIcon(lid, size) { return svgIcon(locker(lid).icon, size || 28); }
 var KIND_ICON = { "Phone": "phone", "Headphones": "headphones", "Watch": "watch", "Bike computer": "bike_computer", "HR strap": "hr_strap", "Front light": "front_light", "Rear light": "rear_light", "Radar": "radar", "Headlamp": "headlamp", "E-shifting battery": "power_bank", "Action cam": "camera", "Power bank": "power_bank" };
 function gearIconName(g) { var k = g.chargeable || (typeof chargeKindOf === "function" && chargeKindOf(g)) ? chargeKindOf(g) : null; if (k && KIND_ICON[k]) return KIND_ICON[k];
@@ -17,7 +20,8 @@ function gearIconName(g) { var k = g.chargeable || (typeof chargeKindOf === "fun
   return locker(g.locker).icon; }
 function gearIcon(g, size) { return svgIcon(gearIconName(g), size || 28); }
 function phHtml(g, big) { if (big && !g.photoId) return ICON_SPORT[gearIconName(g)] ? '<div class="ph big tile">' + tileIcon(gearIconName(g), 92) + "</div>" : '<div class="ph big">' + svgIcon(gearIconName(g), 44) + "</div>"; return '<div class="ph' + (big ? " big" : "") + '">' + (g.photoId ? '<img data-pid="' + esc(g.photoId) + '" alt="">' : gearIcon(g)) + "</div>"; }
-function gearRow(g, sub) { var m = moodOf(g); return '<a class="row" href="#/gear/' + esc(g.id) + '">' + phHtml(g) + '<div class="grow"><div class="t">' + esc(g.name) + '</div><div class="s">' + esc(sub || ((g.meter || g.chargeable ? (g.chargeable ? (g.lastCharged ? "Charged " + fmtDate(g.lastCharged).toLowerCase() : "Not charged yet") : meterText(g)) + " · " : "") + m.why)) + '</div></div><span class="dot ' + m.code + '" title="' + MOODS[m.code].label + '"></span></a>'; }
+function gearThumb(g) { return '<div class="ph gear-thumb">' + (g.photoId ? '<img data-pid="' + esc(g.photoId) + '" alt="">' : '<span aria-hidden="true">' + esc(Array.from(String(g.name || "?"))[0].toUpperCase()) + "</span>") + "</div>"; }
+function gearRow(g, sub, withStatus) { var m = moodOf(g); return '<div class="row gear-row"><a class="gear-main-link" href="#/gear/' + esc(g.id) + '">' + gearThumb(g) + '<span class="grow"><span class="t">' + esc(g.name) + '</span><span class="s gear-status-text">' + (withStatus === false ? esc(sub || (g.chargeable && g.lastCharged ? "Charged " + fmtDate(g.lastCharged).toLowerCase() : "Charge status")) : esc(MOODS[m.code].label) + (sub ? " · " + esc(sub) : "")) + '</span></span></a>' + (withStatus === false ? '<span class="chev">›</span>' : '<button type="button" class="status-button ' + m.code + '" data-act="mood-open" data-id="' + esc(g.id) + '" aria-label="' + esc(statusButtonLabel(g, m.code)) + '">' + statusMark(m.code) + "</button>") + "</div>"; }
 function inp(name, label, val, type, extra) { return '<label>' + esc(label) + '<input name="' + name + '" type="' + (type || "text") + '" value="' + esc(val === null || val === undefined ? "" : val) + '" ' + (extra || "") + "></label>"; }
 function area(name, label, val, rows, extra) { var lines = String(val || "").split("\n").length + 1; return '<label>' + esc(label) + '<textarea name="' + name + '" rows="' + Math.min(Math.max(rows || 3, lines), 12) + '" ' + (extra || "") + ">" + esc(val || "") + "</textarea></label>"; }
 function sel(name, label, opts, val, extra) { return '<label>' + esc(label) + '<select name="' + name + '" ' + (extra || "") + ">" + opts.map(function (o) { o = Array.isArray(o) ? o : [o, o]; return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val) ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>"; }
@@ -38,7 +42,7 @@ function bar(done, total, cls) { var pct = total ? Math.round(done / total * 100
 function whoDot(pid) { var p = person(pid); return p ? '<span class="who" style="background:' + p.color + '"></span>' : ""; }
 function nudgeIcon(t) { var r = [[/^(Ice|Below freezing)/i, "ice"], [/fog/i, "fog"], [/water|cold-shock|under 120|immersion/i, "cold_water"], [/sunrise|sunset|lights on|dark/i, "sunset"], [/^Wet/i, "rain"], [/^Hot/i, "heat"], [/^Windy/i, "wind"], [/crew/i, "crew"]]; for (var i = 0; i < r.length; i++) if (r[i][0].test(t)) return r[i][1]; return "warning"; }
 function nudgeHtml(t, cls, b, ic) { return '<div class="nudge ' + (cls || "") + '"><span class="ni">' + svgIcon(ic || nudgeIcon(t), 22) + '</span><span class="grow">' + (b ? "<b>" + esc(b) + "</b>" : "") + esc(t) + "</span></div>"; }
-function sampleBanner() { return S.sample ? '<div class="sample">Sample shed: every name and number here is illustrative. <a href="#/settings" style="color:inherit">Start fresh</a> any time.</div>' : ""; }
+function sampleBanner() { return S.sample ? '<div class="sample" title="Sample shed · illustrative data">Sample shed · illustrative data <a href="#/settings" style="color:inherit">Start fresh</a></div>' : ""; }
 function occLabel(o) { return fmtDate(o.date) + " · " + fmtTime(o.a.time); }
 
 /* ---------- theme + accent ---------- */
@@ -83,8 +87,42 @@ function openSend(o) { // o: {title, text, to (source id) | people [{name,phone}
 function sendPeopleHtml(people) { if (!people.length) return '<p class="s">No phone numbers on this list. Use Share… to pick a chat app, or add numbers under Crew › Text lists.</p>'; return '<div class="lbl">Recipients</div><div class="checks" role="group" aria-label="Recipients">' + people.map(function (p, i) { return pickBtn("to", i, p.name + (p.phone ? "" : " (no number)"), !!p.phone, !p.phone); }).join("") + "</div>"; }
 
 /* ---------- sheet ---------- */
-function openSheet(html) { var sh = $("#sheet"); $("#sheetbox").innerHTML = html; tidyText($("#sheetbox")); sh.hidden = false; hydratePhotos(); }
-function closeSheet() { var sh = $("#sheet"); if (sh) { sh.hidden = true; $("#sheetbox").innerHTML = ""; } }
+var SHEET_FOCUS = null;
+function sheetFocusables() {
+  var items = $$('a[href],button,input,select,textarea,[tabindex]', $("#sheetbox")).filter(function (el) { return !el.matches(":disabled") && el.tabIndex >= 0 && el.getClientRects().length; });
+  return items.filter(function (el) {
+    if (el.tagName !== "INPUT" || el.type !== "radio" || !el.name) return true;
+    var group = items.filter(function (item) { return item.tagName === "INPUT" && item.type === "radio" && item.name === el.name && item.form === el.form; });
+    return el === (group.find(function (item) { return item.checked; }) || group[0]);
+  });
+}
+function openSheet(html) {
+  var sh = $("#sheet"), box = $("#sheetbox");
+  if (sh.hidden) SHEET_FOCUS = document.activeElement;
+  box.innerHTML = html; tidyText(box); sh.hidden = false; hydratePhotos();
+  var heading = $("h2,h3", box);
+  box.setAttribute("aria-label", heading ? heading.textContent : "Gear Bunny dialog");
+  box.tabIndex = -1;
+  $$("#hdr,#main,#nav,#fab").forEach(function (el) { el.inert = true; });
+  (sheetFocusables()[0] || box).focus();
+  box.onkeydown = function (e) {
+    if (e.key === "Escape") { e.preventDefault(); closeSheet(); }
+    if (e.key !== "Tab") return;
+    var items = sheetFocusables(), first = items[0], last = items[items.length - 1];
+    if (!first) { e.preventDefault(); box.focus(); }
+    else if (e.shiftKey && (document.activeElement === first || document.activeElement === box)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+}
+function closeSheet() {
+  var sh = $("#sheet");
+  if (sh && !sh.hidden) {
+    sh.hidden = true; $("#sheetbox").innerHTML = "";
+    $$("#hdr,#main,#nav,#fab").forEach(function (el) { el.inert = false; });
+    if (SHEET_FOCUS && SHEET_FOCUS.isConnected) SHEET_FOCUS.focus();
+    SHEET_FOCUS = null;
+  }
+}
 
 /* ---------- location ---------- */
 function here(timeout) { return new Promise(function (res) { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(function (p) { res({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }); }, function () { res(null); }, { enableHighAccuracy: true, timeout: timeout || 8000, maximumAge: 60000 }); }); }
@@ -108,22 +146,23 @@ function alertsList(now) { now = now || NOW(); var out = [];
   reminders(now).filter(function (r) { return r.at <= new Date(now.getTime() + 36 * 36e5) && now - r.at < 12 * 36e5; }).forEach(function (r) { out.push({ when: r.at, title: r.title, body: r.body, url: r.url, now: r.at <= now }); });
   sendPromptsDue(now).forEach(function (p) { out.push({ when: new Date(p.at), title: p.label, body: p.text.slice(0, 80), url: "#/send/" + p.id, now: true }); });
   return out.sort(function (a, b) { return a.when - b.when; }); }
-function updateBell() { var n = alertsList().filter(function (x) { return x.now; }).length + S.signals.filter(function (s) { return !s.seen; }).length; var b = $("#belln"); if (b) b.textContent = n ? String(n) : ""; }
+function updateBell() { var n = alertsList().filter(function (x) { return x.now; }).length + S.signals.filter(function (s) { return !s.seen; }).length; var b = $("#belln"); if (b) b.textContent = n ? String(n) : ""; var bell = $("#bell"); if (bell) bell.setAttribute("aria-label", n ? "Reminders: " + n : "Reminders"); }
 
 /* ---------- router ---------- */
-var NAVKEY = { today: "today", kid: "today", shed: "shed", gear: "shed", gearedit: "shed", plan: "plan", week: "plan", act: "plan", actedit: "plan", prep: "plan", crew: "crew", crewedit: "crew", lists: "crew", listedit: "crew", family: "crew", team: "crew", person: "crew", more: "more" };
+var NAVKEY = { today: "shed", kid: "shed", shed: "shed", needs: "shed", gear: "shed", gearedit: "shed", plan: "plan", week: "plan", act: "plan", actedit: "plan", prep: "plan", crew: "crew", crewedit: "crew", lists: "crew", listedit: "crew", family: "crew", team: "crew", person: "crew", more: "more" };
 function route() {
   if (!S) load(); TIMERS.forEach(function (t) { clearInterval(t); }); TIMERS = []; closeSheet();
-  var h = (location.hash || "#/today").replace(/^#\/?/, ""), parts = h.split("/").map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }), name = parts[0] || "today", args = parts.slice(1);
+  var h = (location.hash || "#/shed").replace(/^#\/?/, ""), parts = h.split("/").map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }), name = parts[0] || "shed", args = parts.slice(1);
   if (!S.setupDone && ["welcome", "join", "signal", "settings", "backup"].indexOf(name) < 0) { name = "welcome"; args = []; }
-  if (name === "today" && isKidMode()) name = "kid";
-  var fn = SCREENS[name] || SCREENS.today; CUR = { name: name, args: args };
-  var r; try { r = fn.apply(null, args) || {}; } catch (e) { console.error(e); r = { title: "Oops", body: '<div class="empty">Something went wrong on this screen.<br><small>' + esc(e.message) + '</small><br><a href="#/today">Back to Today</a></div>' }; }
+  if (name === "today") { location.replace("#/shed"); return; }
+  if (name === "shed" && isKidMode()) name = "kid";
+  var fn = SCREENS[name] || SCREENS.shed; CUR = { name: name, args: args };
+  var r; try { r = fn.apply(null, args) || {}; } catch (e) { console.error(e); r = { title: "Oops", body: '<div class="empty">Something went wrong on this screen.<br><small>' + esc(e.message) + '</small><br><a href="#/shed">Back to Shed</a></div>' }; }
   document.body.className = r.mode || ""; applyTheme();
   $("#main").innerHTML = r.body || ""; $("#title").textContent = r.title || ""; $("#wm").hidden = !!r.title;
   var bk = $("#back"); if (r.back) { bk.hidden = false; bk.setAttribute("href", r.back); } else bk.hidden = true;
-  var w = $("#who"); w.textContent = S.people.length > 1 && S.setupDone ? (active() || {}).name + " ▾" : "";
-  $("#fab").hidden = !(r.fab && S.setupDone); $("#nav").hidden = name === "welcome";
+  var w = $("#who"); w.textContent = S.people.length > 1 && S.setupDone ? (active() || {}).name + " ▾" : ""; w.setAttribute("aria-label", w.textContent ? w.textContent + " - Switch person" : "Switch person");
+  var fab = $("#fab"); if (fab) fab.hidden = true; $("#nav").hidden = name === "welcome";
   var nk = NAVKEY[name] || ""; $$("#nav a").forEach(function (a) { var on = a.getAttribute("data-k") === nk; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); if (document.activeElement === a) a.blur(); });
   tidyText($("#main")); fitText($("#main")); if (!r.keepScroll) window.scrollTo(0, 0); hydratePhotos(); updateBell();
   if (AFTER[name]) try { AFTER[name].apply(null, args); } catch (e) { console.error(e); }

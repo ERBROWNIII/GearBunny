@@ -176,7 +176,7 @@ export async function installNative(w, plugins) {
     w.crypto.getRandomValues(id);
     notificationAdapter.schedule({ notifications: [{
       id: id[0] & 0x7fffffff, title: reminder.title, body: reminder.body,
-      extra: { url: safeRoute(reminder.url) || '#/today' }
+      extra: { url: safeRoute(reminder.url) || '#/shed' }
     }] }).catch(() => {});
     return true;
   };
@@ -203,13 +203,13 @@ export async function installNative(w, plugins) {
     lock();
     if (sheetOpen) { w.closeSheet(); return; }
     if (event.canGoBack && w.history.length > 1) w.history.back();
-    else if (w.location.hash && w.location.hash !== '#/today' && w.location.hash !== '#/welcome') w.go('#/today');
+    else if (w.location.hash && w.location.hash !== '#/shed' && w.location.hash !== '#/welcome') w.go('#/shed');
     else App.minimizeApp().catch(() => report('Gear Bunny could not minimize.'));
   });
   await notifications.addListener('localNotificationActionPerformed', action => {
     lock();
     const route = safeRoute(action.notification && action.notification.extra && action.notification.extra.url);
-    if (route) w.go(route);
+    if (route) w.go(route === '#/today' ? '#/shed' : route);
   });
   const status = await notifications.checkPermissions();
   permission = status.display;

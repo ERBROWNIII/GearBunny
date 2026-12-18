@@ -1,7 +1,7 @@
 {
   "appId": "app.gobunny.gearbunny",
   "appName": "Gear Bunny",
-  "webDir": "dist",
+  "webDir": "dist/android",
   "server": {
     "androidScheme": "https"
   },

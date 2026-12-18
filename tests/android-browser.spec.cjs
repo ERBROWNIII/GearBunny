@@ -1,11 +1,15 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('node:fs');
+const path = require('node:path');
 
 test('packaged 12e assets retain branding, offline startup, and encrypted wallet relock', async ({ page, context }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/dist/index.html');
+  const nativeSource = fs.readFileSync(path.resolve(__dirname, '../src/native.mjs'), 'utf8');
+  await page.route('**/src/native.mjs', route => route.fulfill({ contentType: 'text/javascript', body: nativeSource }));
+  await page.goto('/android/index.html');
   await page.getByRole('button', { name: /Explore a sample shed/ }).click();
-  await expect(page.getByRole('heading', { name: 'What matters now' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shed' })).toBeVisible();
   await page.evaluate(async () => {
     // Install the Android adapter with platform mocks; never claim device certification.
     const { installNative } = await import('/src/native.mjs');

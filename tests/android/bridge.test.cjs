@@ -131,14 +131,19 @@ test('native pause keeps short picker visits, relocks after 30 seconds, and reje
   h.events.gearbunnyPause();
   h.advance(30000);
   h.events.gearbunnyResume();
+  h.w.location.hash = '#/settings';
   h.events.backButton({ canGoBack: false });
+  assert.deepEqual(h.calls.at(-1), ['go', '#/shed']);
+  const goCount = h.calls.filter(([name]) => name === 'go').length;
   h.events.localNotificationActionPerformed({ notification: { extra: { url: 'javascript:alert(1)' } } });
-  assert.equal(h.calls.some(([name]) => name === 'go'), false);
+  assert.equal(h.calls.filter(([name]) => name === 'go').length, goCount);
   h.events.localNotificationActionPerformed({ notification: { extra: { url: '#/gobunnies/wallet' } } });
   assert.deepEqual(h.calls.at(-1), ['go', '#/gobunnies/wallet']);
-  assert.equal(h.calls.filter(([name]) => name === 'lock').length, 4);
-  h.events.gearbunnyLock();
+  h.events.localNotificationActionPerformed({ notification: { extra: { url: '#/today' } } });
+  assert.deepEqual(h.calls.at(-1), ['go', '#/shed']);
   assert.equal(h.calls.filter(([name]) => name === 'lock').length, 5);
+  h.events.gearbunnyLock();
+  assert.equal(h.calls.filter(([name]) => name === 'lock').length, 6);
   for (const value of ['https://evil.test', '//evil.test', '#/x"><img', null]) assert.equal(safeRoute(value), null);
 });
 

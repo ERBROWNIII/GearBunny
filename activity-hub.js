@@ -28,7 +28,7 @@
   function cleanUrl(v) { if (typeof safeExternalUrl === "function") return safeExternalUrl(v); v = String(v || "").trim(); if (!v || /^(?:javascript|vbscript|data|file|blob|filesystem|about):/i.test(v)) return ""; return /^[a-z][a-z0-9+.-]*:/i.test(v) ? v : ""; }
   function urlFor(x) { return cleanUrl(hub().links[x.id]) || x.url; }
   function launchCard(x) {
-    return '<a class="hub-launch" href="' + esc(urlFor(x)) + '" target="_blank" rel="noopener noreferrer" aria-label="Open ' + esc(x.name) + ' (opens another app or website)"><span class="hub-launch-mark" aria-hidden="true">↗</span><span><b>' + esc(x.name) + '</b><small>' + esc(x.detail) + '</small></span></a>';
+    return '<a class="hub-launch" href="' + esc(urlFor(x)) + '" target="_blank" rel="noopener noreferrer" aria-description="Opens another app or website"><span class="hub-launch-mark" aria-hidden="true">↗</span><span><b>' + esc(x.name) + '</b><small>' + esc(x.detail) + '</small></span></a>';
   }
   function groups() {
     var names = [], out = "";
@@ -54,10 +54,6 @@
     else ids = ["weather", "music", "garmin"];
     return ids.map(function (id) { return LINKS.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
   }
-  function glance() {
-    var c = counts(), on = hub().activeDashboard;
-    return '<section class="hub-glance" aria-label="Activity hub glance"><div><div class="hub-eyebrow">GEAR BUNNY HUB</div><b>' + (on ? 'Everything for the next activity' : 'Your activity links') + '</b><span>' + c.next + ' plans · ' + c.care + ' care items · ' + c.charge + ' charge reminders</span></div><a class="btn ghost" href="#/hub">Open hub</a></section>';
-  }
   function dashboard() {
     var c = counts(), o = nextOccurrence(), rec = recommendations(o);
     if (!hub().activeDashboard) return '<div class="hub-dashboard-off"><b>Active dashboard is optional</b><p class="s">Turn it on below if you want a live launch surface. Gear Bunny still keeps every link and readiness tool available.</p></div>';
@@ -72,21 +68,19 @@
   }
   SCREENS.hub = function () {
     var h = hub();
-    return { title: "Activity hub", back: "#/today", body:
+    return { title: "Activity links", back: "#/shed", body:
       '<section class="hub-hero"><div class="hub-eyebrow">READY WHEN YOU ARE</div><h2>One calm place for the activity</h2><p>Prepare the gear, check conditions, launch the services you trust, meet the crew, capture the moment and share afterward. External cards open apps or websites; they are not presented as live embedded data.</p></section>' +
       dashboard() + vehicleHandshake() + groups() +
       '<section class="hub-flow"><h3>Meet, move and reset</h3><div class="hub-flow-grid"><div><b>Crew arrival</b><p class="s">Location is requested only when you tap Share my arrival. There is no background sharing.</p><label class="hub-toggle"><input type="checkbox" data-hub-arrival' + (h.arrivalSharing ? ' checked' : '') + '> Enable arrival sharing controls</label>' + (h.arrivalSharing ? '<div class="btns"><button class="btn" data-act="hub-arrival">Share my arrival</button><a class="btn ghost" href="#/crew">Open crew</a></div>' : '') + '</div><div><b>After the activity</b><p class="s">Capture the moment, share a recap, then use the existing after-ritual engine to prepare the gear for next time.</p><div class="btns"><button class="btn ghost" data-act="cap">Capture photo</button><button class="btn" data-act="hub-share">Share recap</button><a class="btn ghost" href="#/rituals">After rituals</a></div></div></div></section>' +
-      '<section class="hub-options"><h3>Hub options</h3><label class="hub-toggle"><input type="checkbox" data-hub-dashboard' + (h.activeDashboard ? ' checked' : '') + '> Show the optional active dashboard</label></section>' + settingsForm() };
+      '<section class="hub-options"><h3>Link options</h3><label class="hub-toggle"><input type="checkbox" data-hub-dashboard' + (h.activeDashboard ? ' checked' : '') + '> Show the optional active dashboard</label></section>' + settingsForm() };
   };
-  var oldToday = SCREENS.today;
-  SCREENS.today = function () { var r = oldToday.apply(this, arguments); r.body = glance() + r.body; return r; };
   var oldMore = SCREENS.more;
-  if (oldMore) SCREENS.more = function () { var r = oldMore.apply(this, arguments); r.body = '<a class="row hub-more-row" href="#/hub"><div class="ph">↗</div><div class="grow"><div class="t">Activity hub</div><div class="s">Apps, conditions, setup, crew, photos and sharing</div></div><span class="chev">›</span></a>' + r.body; return r; };
+  if (oldMore) SCREENS.more = function () { var r = oldMore.apply(this, arguments); r.body = '<a class="row hub-more-row" href="#/hub"><div class="ph">↗</div><div class="grow"><div class="t">Activity links</div><div class="s">Apps, conditions, setup, crew, photos and sharing</div></div><span class="chev">›</span></a>' + r.body; return r; };
   FORMS['activity-hub'] = function (d) {
     var h = hub(); LINKS.forEach(function (x) { var v = cleanUrl(d['url_' + x.id]); if (v) h.links[x.id] = v; else delete h.links[x.id]; });
-    h.updated = new Date().toISOString(); done('Hub links saved', '#/hub');
+    h.updated = new Date().toISOString(); done('Activity links saved', '#/hub');
   };
-  ACTS['hub-reset'] = function () { if (confirm('Use the official default links?')) { hub().links = {}; done('Official links restored', '#/hub'); } };
+  ACTS['hub-reset'] = function () { if (confirm('Use the official default links?')) { hub().links = {}; done('Activity links restored', '#/hub'); } };
   function shareText(title, text) { if (navigator.share) navigator.share({ title: title, text: text }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Copied to clipboard'); }); else prompt('Copy this message:', text); }
   ACTS['hub-arrival'] = function () {
     if (!hub().arrivalSharing) return;

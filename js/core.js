@@ -56,11 +56,11 @@ var UNITS = { mi: "mi", km: "km", h: "h", sessions: "sessions", days: "days", ga
 function unitLabel(u, n) { if (u === "mi" || u === "km" || u === "h") return u; if (u === "games") return n === 1 ? "game" : "games"; if (u === "days") return n === 1 ? "day" : "days"; return n === 1 ? "session" : "sessions"; }
 
 var MOODS = {
-  ready: { label: "Ready", bunny: "Happy Bunny", color: "#5CC98A" },
-  out: { label: "Out now", bunny: "Go Bunny", color: "#4FB3E8" },
-  care: { label: "Needs care", bunny: "Mechanic Bunny", color: "#F2B33D" },
-  rest: { label: "Resting", bunny: "Sleepy Bunny", color: "#978AAE" },
-  fix: { label: "Retire/fix", bunny: "Grumpy Bunny", color: "#FF6B5B" }
+  ready: { label: "Ready", color: "#5CC98A" },
+  out: { label: "Packed / out today", color: "#4FB3E8" },
+  care: { label: "Needs care", color: "#F2B33D" },
+  rest: { label: "Resting", color: "#978AAE" },
+  fix: { label: "Worn out / overdue", color: "#FF6B5B" }
 };
 
 /* Templates: what a new item of a type starts with. Intervals are starting points; edit them. */
@@ -328,9 +328,9 @@ function moodOf(g, now) {
   if (g.lent) return { code: "out", why: "Lent to " + g.lent.to + " since " + fmtDate(g.lent.date, { plain: true }) };
   var li = lifeInfo(g); var fx = openFixes(g.id);
   if (fx.some(function (f) { return f.serious; }) || (li && li.state === "due")) return { code: "fix", why: fx.length ? fx[0].text : "Past its life: " + li.text };
-  var dc = dueCare(g, now).filter(function (x) { return x.i.state === "due"; });
   if (g.careFlag) return { code: "care", why: g.careFlag.reason };
   if (fx.length) return { code: "care", why: "To fix: " + fx[0].text };
+  var dc = dueCare(g, now);
   if (dc.length) return { code: "care", why: dc[0].c.name + ": " + dc[0].i.text };
   return { code: "ready", why: li && li.state === "soon" ? li.text : "Ready to go" };
 }

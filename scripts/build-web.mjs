@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const androidWebDir = path.join(root, 'dist', 'android');
 export const assets = [
   'index.html', 'app.css', 'alpha-lab.css', 'alpha-lab.js', 'gear-refine.css',
   'gear-refine.js', 'activity-hub.css', 'activity-hub.js', 'gb-consolidated.css',
@@ -11,7 +12,7 @@ export const assets = [
   'favicon.ico', 'icons', 'js'
 ];
 
-export async function buildWeb(destination = path.join(root, 'dist')) {
+export async function buildWeb(destination = androidWebDir) {
   await fs.mkdir(destination, { recursive: true });
   for (const asset of assets) await fs.cp(path.join(root, asset), path.join(destination, asset), { recursive: true });
   let html = await fs.readFile(path.join(destination, 'index.html'), 'utf8');
@@ -35,4 +36,4 @@ export async function buildWeb(destination = path.join(root, 'dist')) {
   });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await buildWeb();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await buildWeb(androidWebDir);
