@@ -119,7 +119,7 @@ the geolocation plugin uses Kotlin 2.1.21 consistently. The CLI's `tar` range is
 overridden to patched 8.1.8 following GarageBunny's approach; project generation
 is exercised in CI so CLI extraction compatibility is not merely assumed.
 Android Gradle Plugin 8.13.2 supports the compile SDK required by the updated
-AndroidX AppCompat 1.8.0, CoordinatorLayout 1.3.0, and SplashScreen 1.2.0.
+AndroidX AppCompat 1.8.0, CoordinatorLayout 1.4.0, and SplashScreen 1.2.0.
 Unused template resources are removed, while runtime name-resolved Cordova
 configuration and notification artwork are explicitly retained. Legacy launcher
 icons have distinct rounded/circular silhouettes; adaptive icons include themed

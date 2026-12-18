@@ -27,7 +27,7 @@ export async function applyNative(android) {
   for (const [key, value] of Object.entries({
     compileSdkVersion: '36',
     androidxAppCompatVersion: "'1.8.0'",
-    androidxCoordinatorLayoutVersion: "'1.3.0'",
+    androidxCoordinatorLayoutVersion: "'1.4.0'",
     coreSplashScreenVersion: "'1.2.0'"
   })) {
     const assignment = new RegExp(`(^\\s*${key}\\s*=\\s*)[^\\n]+`, 'm');

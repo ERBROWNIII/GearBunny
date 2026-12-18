@@ -52,6 +52,7 @@ test('native generation is idempotent and confines signing to configured release
     const originalGradle = await fs.readFile(path.join(destination, 'app/build.gradle'), 'utf8');
     await applyNative(destination);
     const first = await files(destination);
+    assert.match(first['variables.gradle'].toString(), /androidxCoordinatorLayoutVersion\s*=\s*'1\.4\.0'/);
     await applyNative(destination);
     assert.deepEqual(await files(destination), first);
     assert.equal(first['app/build.gradle'].toString().split('// gearbunny:quality')[0], originalGradle.split('// gearbunny:quality')[0]);
