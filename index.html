@@ -24,21 +24,21 @@
 </head>
 <body>
 <header id="hdr">
-  <a id="back" href="#/today" aria-label="Back" hidden>‹</a>
-  <a class="brand" href="#/today" aria-label="Gear Bunny home"><svg class="hare" width="46" height="25" viewBox="0 0 1340 732" aria-hidden="true"><use href="#gr-mark"/></svg><span class="wm" id="wm">GEAR BUNNY</span></a>
+  <a id="back" href="#/shed" aria-label="Back" hidden>‹</a>
+  <a class="brand" href="#/shed" aria-label="Gear Bunny home"><svg class="hare" width="46" height="25" viewBox="0 0 1340 732" aria-hidden="true"><use href="#gr-mark"/></svg><span class="wm" id="wm">GEAR BUNNY</span></a>
   <h1 id="title"></h1>
   <button id="who" type="button" data-act="who" aria-label="Switch person"></button>
   <a id="bell" href="#/alerts" aria-label="Reminders"><b data-ic="bell"></b><span id="belln"></span></a>
+  <a class="feedback-pill" href="https://github.com/ERBROWNIII/GearBunny/issues/new" target="_blank" rel="noopener noreferrer">Feedback</a>
 </header>
 <main id="main" aria-live="polite"><noscript>Gear Bunny needs JavaScript turned on.</noscript></main>
 <nav class="bottom" id="nav" aria-label="Main">
-  <a href="#/today" data-k="today"><b aria-hidden="true" data-ic="today"></b>Today</a>
   <a href="#/shed" data-k="shed"><b aria-hidden="true" data-ic="shed"></b>Shed</a>
   <a href="#/plan" data-k="plan"><b aria-hidden="true" data-ic="plan"></b>Plan</a>
+  <button id="nav-add" type="button" data-act="cap" aria-label="Add something"><b aria-hidden="true" data-ic="plus"></b></button>
   <a href="#/crew" data-k="crew"><b aria-hidden="true" data-ic="crew"></b>Crew</a>
   <a href="#/more" data-k="more"><b aria-hidden="true" data-ic="more"></b>More</a>
 </nav>
-<button id="fab" type="button" data-act="cap" aria-label="Add something">+</button>
 <div id="sheet" hidden><div class="sheetbox" id="sheetbox" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
 <input type="file" id="filepick" hidden>

@@ -19,7 +19,9 @@ test('publish artifact contains every shell and manifest resource, not repositor
   urls.push(...manifest.icons.map(icon => icon.src), manifest.start_url,
     ...manifest.shortcuts.flatMap(shortcut => [shortcut.url, ...shortcut.icons.map(icon => icon.src)]));
   for (const url of urls) {
-    const file = new URL(url, 'https://gearbunny.example').pathname.slice(1) || 'index.html';
+    const resource = new URL(url, 'https://gearbunny.example');
+    if (resource.origin !== 'https://gearbunny.example') continue;
+    const file = resource.pathname.slice(1) || 'index.html';
     assert.ok(fs.statSync(path.join(output, file)).isFile(), `Missing public resource: ${url}`);
   }
   for (const match of html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+)"/g)) {

@@ -2,7 +2,7 @@
   "name": "Gear Bunny",
   "short_name": "Gear Bunny",
   "id": "/?app=gear-bunny",
-  "start_url": "/?source=pwa#/today",
+  "start_url": "/?source=pwa#/shed",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
@@ -18,7 +18,7 @@
     { "src": "icons/monochrome-96.png", "sizes": "96x96", "type": "image/png", "purpose": "monochrome" }
   ],
   "shortcuts": [
-    { "name": "Today", "url": "/#/today", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Shed", "url": "/#/shed", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Plan", "url": "/#/plan", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Check-in", "url": "/#/checkin", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ],
