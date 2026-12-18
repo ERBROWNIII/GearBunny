@@ -120,6 +120,7 @@ test('release workflow is isolated from pull requests and debug secrets', async 
     assert.ok(release.includes(`-z "$${key}"`));
   }
   assert.match(release, /trap 'rm -rf "\$temp_dir"' EXIT/);
+  assert.match(release, /printf '%s' "\$KEYSTORE_BASE64" \| tr -d ' \\r\\n\\t' \| base64 --decode > "\$GB_KEYSTORE_PATH"/);
   assert.match(release, /apksigner" verify --print-certs/);
   assert.match(release, /name: gearbunny-release-\$\{\{ github\.run_number \}\}/);
   assert.match(release, /retention-days: 30/);

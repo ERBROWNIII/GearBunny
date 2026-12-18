@@ -142,7 +142,7 @@ jobs:
           temp_dir="$(mktemp -d "$RUNNER_TEMP/gearbunny-release.XXXXXX")"
           trap 'rm -rf "$temp_dir"' EXIT
           export GB_KEYSTORE_PATH="$temp_dir/upload.keystore"
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$GB_KEYSTORE_PATH"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 --decode > "$GB_KEYSTORE_PATH"
           unset KEYSTORE_BASE64
           node --input-type=module -e 'import { applyNative } from "./scripts/apply-native.mjs"; await applyNative("android");'
           (cd android && ./gradlew --no-daemon --no-configuration-cache --console=plain assembleRelease)
