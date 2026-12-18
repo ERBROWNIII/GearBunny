@@ -70,10 +70,11 @@ npx playwright test tests/browser.spec.cjs --forbid-only --reporter=./tests/mand
 ```
 
 The browser checks cover 320/768/1440px layouts, onboarding, serious/critical
-WCAG 2 A/AA and 2.1 A/AA findings on Today/Hub/Settings in light/dark mode,
-keyboard dialog entry/trapping/exit, HTTP security/update headers, all shell
-scripts/styles, all manifest icons, offline reload and a new-page offline
-launch at the manifest start URL with saved data, and offline GPX/link intake
+WCAG 2 A/AA and 2.1 A/AA findings on Shed/activity links/Settings in light/dark
+mode, status and care behavior, keyboard dialog entry/trapping/exit, HTTP
+security/update headers, all shell scripts/styles, all manifest icons, offline
+reload and a new-page offline launch at the manifest start URL with saved data,
+and offline GPX/link intake
 through the POST share target. Worker replacement checks
 that obsolete app caches are removed while pending shares, unrelated cache
 contents (including caches sharing the `gearbunny-` prefix), local records,

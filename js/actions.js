@@ -7,8 +7,8 @@ function fToUser(f) { return f === undefined || f === null ? "" : S.settings.tem
 function userToF(v) { var n = num(v); return n === null ? undefined : S.settings.temp === "C" ? r1(n * 9 / 5 + 32) : n; }
 
 /* ---------- first run ---------- */
-ACTS["wiz-fresh"] = function () { WIZ = WIZ || {}; WIZ.step = 1; route(); };
-ACTS["wiz-sample"] = function () { firstRun({ sample: true }); WIZ = null; applyTheme(); go("#/today"); };
+ACTS["wiz-fresh"] = function () { firstRun({}); WIZ = null; applyTheme(); go("#/shed"); };
+ACTS["wiz-sample"] = function () { firstRun({ sample: true }); WIZ = null; applyTheme(); go("#/shed"); };
 ACTS["wiz-back"] = function () { WIZ.step = Math.max(0, WIZ.step - 1); route(); };
 ACTS["wiz-addp"] = function () { saveWiz2(); WIZ.people.push({ name: "", lockers: [] }); route(); };
 FORMS.wiz1 = function (d) { WIZ.name = d.name; WIZ.lockers = d.lockers || []; if (!WIZ.lockers.length) { toast("Pick at least one locker."); return; } WIZ.step = 2; route(); };
@@ -17,7 +17,7 @@ FORMS.wiz2 = function () { saveWiz2(); firstRun({ name: WIZ.name || "Me", locker
 
 /* ---------- people / switching ---------- */
 ACTS.who = function () { openSheet("<h2>Who's using " + esc(APP_NAME) + "?</h2>" + S.people.map(function (p) { return '<button class="row" style="width:100%;font:inherit;text-align:left" data-act="switch-to" data-id="' + p.id + '">' + whoDot(p.id) + '<div class="grow"><div class="t">' + esc(p.name) + '</div><div class="s">' + (p.role === "me" ? "Parent / owner view" : "Their own Today, bag and signal buttons") + "</div></div>" + (active().id === p.id ? '<span class="chip on">Now</span>' : "") + "</button>"; }).join("") + '<button class="btn ghost wide" data-act="sheet-close">Close</button>'); };
-ACTS["switch-to"] = function (el) { S.activePerson = el.dataset.id; closeSheet(); done("Switched to " + personName(el.dataset.id), "#/today"); };
+ACTS["switch-to"] = function (el) { S.activePerson = el.dataset.id; closeSheet(); done("Switched to " + personName(el.dataset.id), "#/shed"); };
 FORMS.person = function (d, f) { var p = person(f.dataset.id); var sizes = {}; linesOf(d.sizes).forEach(function (l) { var x = l.split("="); if (x.length > 1) sizes[x[0].trim()] = x.slice(1).join("=").trim(); });
   if (!p) p = addPerson({ name: d.name, role: d.role, lockers: d.lockers || [] }); p.name = d.name; p.role = d.role; p.phone = d.phone; p.lockers = d.lockers || []; p.sizes = sizes; done("Saved", "#/person/" + p.id); };
 ACTS["person-delete"] = function (el) { if (!confirm("Remove " + personName(el.dataset.id) + "? Their gear stays in the shed.")) return; S.people = S.people.filter(function (p) { return p.id !== el.dataset.id; }); S.activities.forEach(function (a) { a.personIds = a.personIds.filter(function (x) { return x !== el.dataset.id; }); }); if (S.activePerson === el.dataset.id) S.activePerson = (me() || {}).id; done("Removed", "#/family"); };
@@ -44,8 +44,17 @@ FORMS.gear = function (d, f) {
 ACTS["add-chargeables"] = function (el) { var p = person(el.dataset.p), kinds = []; (p.lockers.length ? p.lockers : ["custom"]).forEach(function (l) { defaultKindsFor(l).forEach(function (k) { if (kinds.indexOf(k) < 0) kinds.push(k); }); });
   var have = chargeablesOf([p.id]).map(chargeKindOf), n = 0; kinds.forEach(function (k) { if (have.indexOf(k) >= 0) return; addChargeable({ personId: p.id, kind: k, name: (p.role === "me" ? "" : p.name + "'s ") + k }); n++; }); done(n ? "Added " + plural(n, "chargeable") + ". Rename them to your models." : "You already have the usual ones."); };
 ACTS.charged = function (el) { markCharged(el.dataset.id); done("Marked charged today"); };
-ACTS["mood-open"] = function (el) { var g = gear(el.dataset.id); sheetForm("mood", 'data-id="' + g.id + '"', "<h2>" + esc(g.name) + "'s mood</h2>" + '<div class="lbl">Set it yourself, or let the Bunny decide from care, life and the fix list.</div><div class="checks" style="flex-direction:column;align-items:stretch">' + [["", "Let the Bunny decide"]].concat(Object.keys(MOODS).map(function (k) { return [k, MOODS[k].label + " · " + MOODS[k].bunny]; })).map(function (o) { return '<label><input type="radio" name="code" value="' + o[0] + '"' + (((g.mood && g.mood.code) || "") === o[0] ? " checked" : "") + ">" + (o[0] ? moodChip(o[0]) : "") + " " + esc(o[0] ? MOODS[o[0]].bunny : o[1]) + "</label>"; }).join("") + "</div>" + inp("note", "Note (optional)", g.mood ? g.mood.note : "", "text", 'placeholder="e.g. Resting till March"') + inp("until", "Back to automatic on (optional)", g.mood ? g.mood.until : "", "date")); };
+ACTS["mood-open"] = function (el) { var g = gear(el.dataset.id); sheetForm("mood", 'data-id="' + g.id + '"', "<h2>" + esc(g.name) + "'s status</h2>" + '<div class="lbl">Set it yourself, or let status follow care, wear and the fix list.</div><div class="checks" style="flex-direction:column;align-items:stretch">' + [["", "Automatic status"]].concat(Object.keys(MOODS).map(function (k) { return [k, MOODS[k].label]; })).map(function (o) { return '<label><input type="radio" name="code" value="' + o[0] + '"' + (((g.mood && g.mood.code) || "") === o[0] ? " checked" : "") + ">" + (o[0] ? moodChip(o[0]) : "") + " " + esc(o[1]) + "</label>"; }).join("") + "</div>" + inp("note", "Note (optional)", g.mood ? g.mood.note : "", "text", 'placeholder="e.g. Resting till March"') + inp("until", "Back to automatic on (optional)", g.mood ? g.mood.until : "", "date")); };
 FORMS.mood = function (d, f) { setMood(f.dataset.id, d.code || null, d.note, d.until); closeSheet(); done("Mood updated"); };
+ACTS["home-need-remind"] = function (el) { S.dismissed["home-remind-" + el.dataset.id] = today(); done("We’ll remind you tomorrow"); };
+ACTS["home-need-done"] = function (el) {
+  if (el.dataset.kind === "care") logCareDone(el.dataset.gear, el.dataset.care);
+  else if (el.dataset.kind === "charge") markCharged(el.dataset.gear);
+  else if (el.dataset.kind === "restock") markBought(el.dataset.item);
+  else if (el.dataset.kind === "return") { var r = S.rentals.filter(function (x) { return x.id === el.dataset.rental; })[0]; if (r) { r.status = "returned"; r.returnedAt = today(); } }
+  else if (el.dataset.kind === "lend") { var g = gear(el.dataset.gear); if (g && g.lent) { gearHistory(g, "lend", "Back from " + g.lent.to); g.lent = null; } }
+  done("Done");
+};
 ACTS["use-open"] = function (el) { var g = gear(el.dataset.id); sheetForm("use", 'data-id="' + g.id + '"', "<h2>Add use to " + esc(g.name) + "</h2>" + inp("amount", "How much (" + unitLabel(g.unit, 2) + ")", "", "number", 'step="any" required inputmode="decimal"') + inp("date", "When", today(), "date") + inp("note", "Note", "")); };
 FORMS.use = function (d, f) { var g = gear(f.dataset.id), n = num(d.amount) || 0; g.meter = r1(g.meter + n); g.lastUsed = d.date || today(); gearHistory(g, "use", (d.note || "Use added") + ": +" + meterText(g, n) + " (now " + meterText(g) + ")", d.date); closeSheet(); done("Meter now " + meterText(g)); };
 ACTS["care-done"] = function (el) { var c = logCareDone(el.dataset.g, el.dataset.c); var g = gear(el.dataset.g); done(c ? c.name + " logged. Next: " + careInfo(g, c).text : ""); };

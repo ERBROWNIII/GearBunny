@@ -5,8 +5,8 @@ SCREENS.welcome = function () {
   var hare = '<svg class="hare" width="150" height="82" viewBox="0 0 1340 732" aria-hidden="true"><use href="#gr-mark"/></svg>';
   if (WIZ.step === 0) return { body: '<div class="welcome"><div class="bg">' + hare + '<div class="wm2">' + esc(APP_NAME.toUpperCase()) + '</div><div class="tag">The best rides start the night before.</div></div>' +
     '<p>Track wear and care on everything you ride, run, swim, skate, ski and paddle with. The night before, it checks the forecast and walks you through what to charge, fix, pack, eat and wear.</p>' +
-    '<p class="honest">Everything stays on this phone. No account, no server. Download a ZIP of Gear Bunny records here; use the encrypted backup for consolidated features and wallet data.</p>' +
-    '<button class="btn wide" data-act="wiz-fresh">Start fresh</button><button class="btn ghost wide" data-act="wiz-sample">Explore a sample shed (illustrative)</button><button class="btn ghost wide" data-act="restore-pick">Restore a backup</button></div>' };
+    '<p class="honest">Everything stays on this phone. Back it up any time from Settings.</p>' +
+    '<button class="btn wide" data-act="wiz-fresh">Start fresh</button><button class="btn ghost wide" data-act="wiz-sample">Explore a sample shed</button><button class="btn ghost wide" data-act="restore-pick">Restore a backup</button></div>' };
   if (WIZ.step === 1) return { title: "Your lockers", body: '<form data-form="wiz1"><p class="s">Step 1 of 2. Pick the lockers you need. You can add more later.</p>' + inp("name", "Your name", WIZ.name || "", "text", 'placeholder="e.g. ER" autocomplete="given-name"') +
     '<div class="lbl">Lockers</div>' + lockerPicker("lockers", WIZ.lockers) + '<button class="btn wide mt">Next</button><button type="button" class="link small" data-act="wiz-back">Back</button></form>' };
   return { title: "People", body: '<form data-form="wiz2"><p class="s">Step 2 of 2. Anyone else whose gear you look after? Kids get their own lockers and bags, and can tick their own bag. Leave blank to skip.</p>' +
@@ -14,38 +14,9 @@ SCREENS.welcome = function () {
     '<button type="button" class="btn ghost small" data-act="wiz-addp">+ Another person</button><button class="btn wide mt">Done. Open my shed</button><button type="button" class="link small" data-act="wiz-back">Back</button></form>' };
 };
 
-/* ---------- Today ---------- */
-SCREENS.today = function () {
-  var now = NOW(), p = active(), out = [sampleBanner()];
-  var ci = checkinState(now); if (ci) out.push('<div class="card ' + (ci.overdue ? "over" : "info") + '"><div class="t">' + (ci.overdue ? "You're past your back-by time" : "Check-in running") + '</div><div class="s">Back by ' + fmtTimeD(new Date(ci.c.backBy)) + (ci.overdue ? "" : " · " + plural(ci.minsLeft, "min") + " left") + ' · alert goes to ' + esc(ci.c.contactName) + '</div><div class="btns"><button class="btn small" data-act="checkin-done">I\'m back</button>' + (ci.overdue ? '<button class="btn small navy" data-act="checkin-alert">Send the alert</button>' : '<a class="btn small ghost" href="#/checkin">Details</a>') + "</div></div>");
-  if (S.live) out.push('<a class="card hi" href="#/go/' + S.live.activityId + "/" + S.live.date + '" style="display:block;text-decoration:none;color:inherit"><div class="kicker">Out now</div><div class="t big">' + esc(S.live.title) + '</div><div class="s">Started ' + fmtTimeD(new Date(S.live.startedAt)) + ". Tap to open the Go screen.</div></a>");
-  var up = upcoming(now, 7, function (a) { return a.personIds.indexOf(p.id) >= 0; }), nx = up[0];
-  if (nx) {
-    var a = nx.a, c = condFor(a, nx.date), nb = nightBefore(a, nx.date, c), soon = nx.start - now < 40 * 36e5;
-    out.push('<div class="hero"><div class="kicker"><span class="acc">' + esc(fmtDate(nx.date).toUpperCase()) + " " + fmtTime(a.time) + "</span> · " + esc(locker(a.locker).name) + (a.kind === "race" ? " · RACE" : "") + '</div><h2>' + esc(a.title) + '</h2><div class="s">' + esc(c ? c.text : "Checking the forecast…") + '</div>' +
-      '<div class="s mt">Prep: ' + nb.done + " of " + nb.total + " done</div>" + bar(nb.done, nb.total) +
-      nb.nudges.slice(0, 3).map(function (n) { return '<div class="xs" style="margin:4px 0;color:#F4EFE3">• ' + esc(n) + "</div>"; }).join("") +
-      '<div class="btns"><a class="btn" href="#/prep/' + a.id + "/" + nx.date + '">' + (soon ? "Night-before checklist" : "Start prepping") + '</a>' + (nx.date === today() ? '<a class="btn ghost" href="#/go/' + a.id + "/" + nx.date + '">Go</a>' : '<a class="btn ghost" href="#/act/' + a.id + "/" + nx.date + '">Details</a>') + "</div></div>");
-  } else out.push('<div class="hero"><div class="kicker">Nothing planned</div><h2>Plan the next one</h2><div class="s">Add a ride, run, swim or game and the night-before checklist builds itself.</div><div class="btns"><a class="btn" href="#/actedit/new">Plan an activity</a></div></div>');
-  if (up.length && notifyPerm() === "default" && !S.settings.notifyExplained) out.push('<div class="card info"><div class="t">Want the night-before alert on this phone?</div><div class="s">' + esc(APP_NAME) + ' can buzz you ' + S.settings.nightBeforeHours + ' h before each activity (moved out of quiet hours ' + fmtTime(S.settings.quietFrom) + '–' + fmtTime(S.settings.quietTo) + '). Web apps can only do this while the app is open or recently used, so we also give you a calendar file with alarms.</div><div class="btns"><button class="btn small" data-act="notify-on">Turn on alerts</button><button class="btn small ghost" data-act="notify-later">Not now</button></div></div>');
-  var rit = ritualsDue(now); if (rit.length) { out.push("<h3>After rituals</h3>"); rit.slice(0, 4).forEach(function (r) { out.push('<div class="row"><div class="grow"><div class="t">' + esc(r.it.label) + '</div><div class="s">' + esc(r.it.hint || "") + " · " + esc(r.run.title) + '</div></div><button class="btn small" data-act="rit" data-run="' + r.run.id + '" data-k="' + r.it.key + '" data-w="done">Done</button><button class="btn small ghost" data-act="rit" data-run="' + r.run.id + '" data-k="' + r.it.key + '" data-w="snooze">Later</button></div>'); }); }
-  var sp = sendPromptsDue(now); sp.forEach(function (x) { out.push('<div class="card warn"><div class="t">' + esc(x.label) + '</div><div class="s">' + esc(x.text.slice(0, 120)) + '</div><div class="btns"><a class="btn small" href="#/send/' + x.id + '">Open and send</a><button class="btn small ghost" data-act="sendp-done" data-id="' + x.id + '">Done</button></div></div>'); });
-  var sigs = S.signals.filter(function (s) { return !s.seen; }); if (sigs.length) { out.push('<h3>From the family <span class="r"><a href="#/family">Family</a></span></h3>'); sigs.slice(0, 4).forEach(function (s) { out.push('<a class="row" href="#/family">' + whoDot(s.personId) + '<div class="grow"><div class="t">' + esc(s.line) + '</div><div class="s">' + esc(ago(s.at)) + (s.effects && s.effects.length ? " · " + esc(s.effects.join(", ")) : "") + '</div></div><span class="chev">›</span></a>'); }); }
-  var att = []; S.gear.filter(function (g) { return !g.gone; }).forEach(function (g) { var m = moodOf(g); if (m.code === "care" || m.code === "fix") att.push(gearRow(g)); else { var li = lifeInfo(g); if (li && li.state === "soon") att.push(gearRow(g, li.text + ". Time to order the next pair?")); } });
-  if (att.length) out.push("<h3>Gear that needs you</h3>" + att.slice(0, 6).join(""));
-  var nn = []; chargeNudges(now).slice(0, 3).forEach(function (x) { nn.push(dismissCard(x.id, x.title, x.body, "info")); });
-  walletAlerts(now).forEach(function (w) { nn.push(dismissCard(w.id, w.title, w.body, w.level === "over" ? "over" : "warn", "#/wallet")); });
-  rentalNudges(now).forEach(function (r) { nn.push(dismissCard(r.id, r.title, r.body, r.level === "over" ? "over" : "warn", "#/rentals")); });
-  shopNudges(now).forEach(function (x) { var sh = x.shop || (x.c && shop(x.c.shopId)); nn.push(dismissCard(x.id, x.title, x.body, "warn", null, sh && sh.phone ? telLink(sh.phone) : "")); });
-  seasonNudges(now).forEach(function (x) { nn.push(dismissCard(x.id, x.title, x.body, "info")); });
-  if (nn.length) out.push("<h3>Nudges</h3>" + nn.slice(0, 4).join("") + (nn.length > 4 ? '<details class="more"><summary>' + (nn.length - 4) + " more</summary>" + nn.slice(4).join("") + "</details>" : ""));
-  var shopN = shoppingAll(now).length; out.push('<a class="row" href="#/shopping"><div class="ph">' + svgIcon("cart", 28) + '</div><div class="grow"><div class="t">Shopping list</div><div class="s">' + (shopN ? plural(shopN, "item") + ", grouped by store" : "All stocked up") + '</div></div><span class="chev">›</span></a>');
-  var kids = S.people.filter(function (x) { return x.role !== "me"; }); if (kids.length) out.push('<a class="row" href="#/family"><div class="ph">' + svgIcon("crew", 28) + '</div><div class="grow"><div class="t">Family and team</div><div class="s">' + kids.map(function (k) { var o = nextFor(k.id, now); if (!o) return esc(k.name) + ": nothing planned"; var bp = bagProgress(o.a, o.date); return esc(k.name) + ": " + esc(o.a.title) + " " + esc(fmtDateL(o.date)) + (bp.total ? " · bag " + bp.done + "/" + bp.total : ""); }).join("<br>") + '</div></div><span class="chev">›</span></a>');
-  if (up.length > 1) { out.push("<h3>Coming up</h3>"); up.slice(1, 5).forEach(function (o) { out.push(occRow(o)); }); }
-  out.push('<nav class="tiles" aria-label="Shortcuts"><a class="qt" href="#/wallet">' + svgIcon("wallet", 24) + '<span>Wallet</span></a><a class="qt" href="#/warren">' + svgIcon("warren", 24) + '<span>' + esc(WARREN_NAME) + '</span></a><a class="qt" href="#/checkin">' + svgIcon("timer", 24) + '<span>Check-in</span></a></nav><p class="center xs mt">' + esc(SIGN_OFF) + "</p>");
-  return { body: out.join(""), fab: true };
-};
-AFTER.today = function () { var up = upcoming(NOW(), 3, function (a) { return a.personIds.indexOf(active().id) >= 0; }).slice(0, 2); if (up.length) refreshCond(up.map(function (o) { return [o.a, o.date]; })); };
+SCREENS.today = function () { return SCREENS.shed.apply(null, arguments); };
+AFTER.shed = function () { var up = upcoming(NOW(), 3, function (a) { return a.personIds.indexOf(active().id) >= 0; }).slice(0, 2); if (up.length) refreshCond(up.map(function (o) { return [o.a, o.date]; })); };
+AFTER.today = function () { AFTER.shed.apply(null, arguments); };
 function dismissCard(id, t, b, cls, href, extra) { return '<div class="nrow ' + (cls || "") + '"><div class="grow">' + (href ? '<a href="' + href + '" style="text-decoration:none;color:inherit">' : "") + '<div class="t">' + esc(t) + '</div><div class="s">' + esc(b || "") + "</div>" + (href ? "</a>" : "") + (extra ? '<div class="btns" style="margin:4px 0 0">' + extra + "</div>" : "") + '</div><button class="x" data-act="dismiss" data-id="' + esc(id) + '" aria-label="Dismiss">✕</button></div>'; }
 function occRow(o) { var a = o.a, pp = prepProgress(a, o.date); return '<a class="row" href="#/act/' + a.id + "/" + o.date + '"><div class="ph">' + lockerIcon(a.locker) + '</div><div class="grow"><div class="t">' + a.personIds.map(whoDot).join("") + esc(a.title) + '</div><div class="s">' + esc(occLabel(o)) + (a.kind === "race" ? " · race" : "") + " · prep " + pp.done + "/" + pp.total + '</div></div><span class="chev">›</span></a>'; }
 
@@ -72,20 +43,52 @@ function lockersRow(p, lockers, lid) { // the sport drawings, prominent at the t
   return '<h3>' + (p.role === "me" ? "Your lockers" : esc(p.name) + "'s lockers") + '</h3><div class="scrollx lkrow" role="navigation" aria-label="Lockers">' + lockers.map(function (l) { var n = gearOf(p.id, l.id).filter(function (g) { return !g.chargeable; }).length;
     return '<a class="lkt' + (lid === l.id ? " on" : "") + '" href="#/shed/' + p.id + "/" + l.id + '"' + (lid === l.id ? ' aria-current="page"' : "") + '>' + tileIcon(l.icon, 64) + '<span>' + esc(l.name) + '</span><small>' + (n ? plural(n, "item") : "Empty") + "</small></a>"; }).join("") +
     '<a class="lkt" href="#/lockers/' + p.id + '"><span class="addbox">' + svgIcon("plus", 26) + '</span><span>Edit lockers</span><small>Add a sport</small></a></div>'; }
+function homeNeedCard(id, title, detail, icon, kind, attrs, g) {
+  var image = g ? phHtml(g) : '<div class="ph">' + svgIcon(icon || "warning", 28) + "</div>";
+  return '<article class="needs-card"><div class="needs-media">' + image + '</div><div class="needs-copy"><b>' + esc(title) + '</b><span>' + esc(detail) + '</span><div class="needs-actions"><button class="btn small" data-act="home-need-done" data-kind="' + kind + '" data-id="' + esc(id) + '"' + (attrs || "") + '>Done</button><button class="btn small ghost" data-act="home-need-remind" data-id="' + esc(id) + '">Remind me</button></div></div></article>';
+}
+function homeNeeds(now, pid) {
+  var out = [], remembered = function (id) { return S.dismissed["home-remind-" + id] === today(); };
+  S.gear.filter(function (g) { return !g.gone && g.personId === pid && !g.chargeable; }).forEach(function (g) {
+    dueCare(g, now).forEach(function (x) {
+      var id = "care-" + g.id + "-" + x.c.id;
+      if (!remembered(id)) out.push(homeNeedCard(id, g.name + " · " + x.c.name, x.i.state === "due" ? "Care is due · " + x.i.text : "Care soon · " + x.i.text, gearIconName(g), "care", ' data-gear="' + esc(g.id) + '" data-care="' + esc(x.c.id) + '"', g));
+    });
+  });
+  chargeNudges(now).filter(function (x) { return x.g.personId === pid; }).forEach(function (x) {
+    var id = "charge-" + x.g.id;
+    if (!remembered(id)) out.push(homeNeedCard(id, x.g.name, x.title.replace(x.g.name + " was ", "") + " · " + x.body, gearIconName(x.g), "charge", ' data-gear="' + esc(x.g.id) + '"', x.g));
+  });
+  shoppingAll(now).forEach(function (x) {
+    var id = "restock-" + x.id;
+    if (!remembered(id)) out.push(homeNeedCard(id, x.name, [x.reason, x.store].filter(Boolean).join(" · ") || "Add it to your next shop", "cart", "restock", ' data-item="' + esc(x.id) + '"'));
+  });
+  rentalNudges(now).filter(function (x) { return x.id.indexOf("ret-") === 0 && x.level === "over"; }).forEach(function (x) {
+    var id = "return-" + x.id, rentalId = x.id.slice(4);
+    if (!remembered(id)) out.push(homeNeedCard(id, x.title, x.body, "pass", "return", ' data-rental="' + esc(rentalId) + '"'));
+  });
+  S.gear.filter(function (g) { return !g.gone && g.personId === pid && g.lent; }).forEach(function (g) {
+    var id = "lend-" + g.id;
+    if (!remembered(id)) out.push(homeNeedCard(id, g.name + " lent to " + g.lent.to, "Since " + fmtDate(g.lent.date, { plain: true }), gearIconName(g), "lend", ' data-gear="' + esc(g.id) + '"', g));
+  });
+  return out;
+}
 SCREENS.shed = function (pid, lid) {
   var p = person(pid) || active(), lockers = LOCKERS.filter(function (l) { return (p.lockers || []).indexOf(l.id) >= 0 || gearOf(p.id, l.id).some(function (g) { return !g.chargeable; }); }), out = [sampleBanner()];
+  var needs = homeNeeds(NOW(), p.id);
+  if (!lid && needs.length) out.push('<section class="needs-you"><h2>Needs you · ' + needs.length + '</h2>' + needs.join("") + "</section>");
   if (S.people.length > 1) out.push('<div class="scrollx">' + S.people.map(function (x) { return '<a class="chip' + (x.id === p.id ? " on" : "") + '" href="#/shed/' + x.id + '">' + esc(x.name) + "</a>"; }).join("") + "</div>");
   out.push(lockersRow(p, lockers, lid));
-  if (lockers.length) out.push('<div class="scrollx" role="navigation" aria-label="Filter"><a class="chip' + (!lid ? " on" : "") + '" href="#/shed/' + p.id + '">All</a>' + lockers.map(function (l) { return '<a class="chip' + (lid === l.id ? " on" : "") + '" href="#/shed/' + p.id + "/" + l.id + '">' + esc(l.name) + "</a>"; }).join("") + '<a class="chip' + (lid === "charge" ? " on" : "") + '" href="#/shed/' + p.id + '/charge">Chargeables</a></div>');
+  if (lid && lockers.length) out.push('<div class="scrollx" role="navigation" aria-label="Filter"><a class="chip' + (!lid ? " on" : "") + '" href="#/shed/' + p.id + '">All</a>' + lockers.map(function (l) { return '<a class="chip' + (lid === l.id ? " on" : "") + '" href="#/shed/' + p.id + "/" + l.id + '">' + esc(l.name) + "</a>"; }).join("") + '<a class="chip' + (lid === "charge" ? " on" : "") + '" href="#/shed/' + p.id + '/charge">Chargeables</a></div>');
   var list = lid === "charge" ? S.gear.filter(function (g) { return !g.gone && g.personId === p.id && (g.chargeable || chargeKindOf(g)); }) : gearOf(p.id, lid).filter(function (g) { return lid || !g.chargeable; });
   var order = { fix: 0, care: 1, out: 2, ready: 3, rest: 4 }; list.sort(function (a, b) { return order[moodOf(a).code] - order[moodOf(b).code] || a.name.localeCompare(b.name); });
   if (!lid) { lockers.forEach(function (l) { var gl = list.filter(function (g) { return g.locker === l.id; }); if (gl.length) out.push("<h3>" + svgIcon(l.icon, 16) + " " + esc(l.name) + "</h3>" + gl.map(function (g) { return gearRow(g); }).join("")); }); var nc = S.gear.filter(function (g) { return !g.gone && g.personId === p.id && g.chargeable; }).length; out.push('<a class="row mt" href="#/shed/' + p.id + '/charge"><div class="ph">' + svgIcon("power_bank", 28) + '</div><div class="grow"><div class="t">Chargeables</div><div class="s">' + (nc ? plural(nc, "item") + ": phone, lights, watch and more" : "Phone, headphones, lights, watch…") + '</div></div><span class="chev">›</span></a>'); }
-  else out.push(list.length ? list.map(function (g) { return gearRow(g); }).join("") : '<div class="empty">Nothing here yet.</div>');
+  else out.push(list.length ? list.map(function (g) { return gearRow(g, null, lid !== "charge"); }).join("") : '<div class="empty">Nothing here yet.</div>');
   if (lid === "charge") out.push('<button class="btn ghost wide" data-act="add-chargeables" data-p="' + p.id + '">Add the usual chargeables for ' + esc(p.name) + "'s lockers</button>");
   if (!list.length && !lid && lockers.length) out.push('<div class="empty">Your shed is empty. Add your first piece of gear.</div>');
   out.push('<a class="btn wide" href="#/gearedit/new/' + (lid && lid !== "charge" ? lid : "") + "/" + p.id + '">+ Add gear</a>');
   var gone = S.gear.filter(function (g) { return g.gone && g.personId === p.id; }); if (gone.length) out.push('<details class="more"><summary>Retired (' + gone.length + ")</summary>" + gone.map(function (g) { return gearRow(g, "Retired " + (g.gone || "")); }).join("") + "</details>");
-  return { title: "Gear Shed", body: out.join(""), fab: true };
+  return { title: lid ? "Gear Shed" : "Shed", body: out.join(""), fab: true };
 };
 SCREENS.lockers = function (pid) { var p = person(pid) || active(); return { title: p.name + "'s lockers", back: "#/shed/" + p.id, body: '<form data-form="lockers" data-id="' + p.id + '"><p class="s">Tap a locker to add or remove it.</p>' + lockerPicker("lockers", p.lockers) + '<button class="btn wide mt">Save</button></form>' }; };
 
@@ -93,14 +96,27 @@ SCREENS.lockers = function (pid) { var p = person(pid) || active(); return { tit
 SCREENS.gear = function (id) {
   var g = gear(id); if (!g) return { title: "Not found", body: '<div class="empty">That gear isn\'t on this phone.</div>', back: "#/shed" };
   var m = moodOf(g), li = lifeInfo(g), p = person(g.personId), out = [];
-  out.push('<div class="row" style="border:0;background:transparent;padding:0">' + phHtml(g, true) + '<div class="grow"><div class="t big">' + esc(g.name) + '</div><div class="s">' + esc([g.brand, g.model, g.size ? "size " + g.size : ""].filter(Boolean).join(" · ")) + '</div><div class="chips"><button class="link" data-act="mood-open" data-id="' + g.id + '" style="text-decoration:none;padding:0">' + moodChip(m.code) + '</button><span class="chip">' + lockerIcon(g.locker) + " " + esc(locker(g.locker).name) + "</span>" + (p && S.people.length > 1 ? '<span class="chip">' + esc(p.name) + "</span>" : "") + "</div></div></div>");
-  out.push('<p class="s">' + esc(m.why) + "</p>");
-  if (!g.chargeable) out.push('<div class="stat"><div><b>' + esc(meterText(g)) + '</b><span>Meter</span></div><div><b>' + (li ? esc(meterText(g, Math.max(0, li.left))) : "—") + '</b><span>' + (li ? "Life left" : "No life limit") + '</span></div><div><b>' + (g.lastUsed ? esc(fmtDate(g.lastUsed)) : "—") + "</b><span>Last used</span></div></div>" + (li ? bar(g.meter, g.life, li.state === "ok" ? "" : li.state === "due" ? "fix" : "care") : ""));
+  var careOrder = (g.care || []).map(function (c) { return { c: c, i: careInfo(g, c) }; }).sort(function (a, b) {
+    var rank = { due: 0, soon: 1, ok: 2 }, ar = rank[a.i.state], br = rank[b.i.state];
+    if (ar !== br) return ar - br;
+    if (a.i.daysLeft !== null && b.i.daysLeft !== null) return a.i.daysLeft - b.i.daysLeft;
+    if (a.i.useLeft !== null && b.i.useLeft !== null) return a.i.useLeft - b.i.useLeft;
+    return (a.i.daysLeft !== null ? a.i.daysLeft : Infinity) - (b.i.daysLeft !== null ? b.i.daysLeft : Infinity);
+  });
+  var nextCare = careOrder[0], stats = [];
+  if (!g.chargeable) {
+    if (g.meter || li) stats.push('<div><b>' + esc(meterText(g)) + '</b><span>Meter</span></div>');
+    if (li) stats.push('<div><b>' + esc(meterText(g, Math.max(0, li.left))) + '</b><span>Life left</span></div>');
+    if (g.lastUsed) stats.push('<div><b>' + esc(fmtDate(g.lastUsed)) + "</b><span>Last used</span></div>");
+  }
+  var dialPhoto = g.photoId ? '<img data-pid="' + esc(g.photoId) + '" alt="">' : (ICON_SPORT[gearIconName(g)] ? tileIcon(gearIconName(g), 76) : svgIcon(gearIconName(g), 44));
+  out.push('<section class="gear-hero"><div class="status-dial ' + m.code + '"><div class="status-dial-photo">' + dialPhoto + '</div><button type="button" class="status-control" data-act="mood-open" data-id="' + esc(g.id) + '" aria-label="' + esc(statusButtonLabel(g, m.code)) + '">' + statusMark(m.code) + '</button></div><div class="gear-hero-copy"><h2>' + esc(g.name) + '</h2><p class="s">' + esc([g.brand, g.model, g.size].filter(Boolean).join(" · ")) + '</p><span class="status-pill ' + m.code + '">' + esc(MOODS[m.code].label) + '</span>' + (nextCare ? '<p class="next-up">Next up: ' + esc(nextCare.c.name) + (nextCare.i.text ? " · " + esc(nextCare.i.text) : "") + '</p>' : "") + '</div></section>');
+  if (stats.length) out.push('<div class="stat">' + stats.join("") + "</div>" + (li ? bar(g.meter, g.life, li.state === "ok" ? "" : li.state === "due" ? "fix" : "care") : ""));
   out.push('<div class="btns">' + (g.chargeable ? '<button class="btn" data-act="charged" data-id="' + g.id + '">Charged it</button>' : '<button class="btn" data-act="use-open" data-id="' + g.id + '">Add use</button>') + '<a class="btn ghost" href="#/gearedit/' + g.id + '">Edit</a><button class="btn ghost" data-act="photo-gear" data-id="' + g.id + '">Photo</button></div>');
   if (g.chargeable) out.push('<h3>Charging</h3><div class="card"><div class="kv"><span>Kind</span><span>' + esc(chargeKindOf(g)) + '</span></div><div class="kv"><span>Last charged</span><span>' + (g.lastCharged ? esc(fmtDate(g.lastCharged, { plain: true })) + " (" + (chargeAge(g) ? plural(chargeAge(g), "day") + " ago" : "today") + ")" : "Not yet") + '</span></div><div class="kv"><span>Charge every</span><span>' + plural(num(g.chargeEvery) || 7, "day") + '</span></div><div class="kv"><span>Used for</span><span>' + esc((g.forLockers || []).map(function (l) { return l === "all" ? "Everything" : locker(l).name; }).join(", ")) + "</span></div></div>");
   if (!g.chargeable) {
     out.push('<h3>Care plan <span class="r"><button class="link" data-act="care-edit" data-g="' + g.id + '">+ Add</button></span></h3>');
-    out.push(g.care.length ? g.care.map(function (c) { var i = careInfo(g, c), sh = shop(c.shopId); return '<div class="row"><div class="grow"><div class="t">' + esc(c.name) + ' <span class="chip ' + (i.state === "due" ? "fix" : i.state === "soon" ? "care" : "ok") + '">' + esc(i.state === "due" ? "Due" : i.state === "soon" ? "Soon" : "OK") + '</span></div><div class="s">' + esc(careEvery(g, c)) + " · " + esc(i.text) + (sh ? " · " + esc(sh.name) : "") + '</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="btn small" data-act="care-done" data-g="' + g.id + '" data-c="' + c.id + '">Log it done</button><button class="btn small ghost" data-act="care-edit" data-g="' + g.id + '" data-c="' + c.id + '">Edit</button>' + (sh && sh.phone ? telLink(sh.phone) : "") + "</div></div>"; }).join("") : '<div class="empty">No care tasks. Add one, e.g. "Lube chain every 150 mi".</div>');
+    out.push(careOrder.length ? careOrder.map(function (x, index) { var c = x.c, i = x.i, sh = shop(c.shopId); return '<div class="row care-row"><div class="grow"><div class="t">' + esc(c.name) + ' <span class="chip ' + (i.state === "due" ? "fix" : i.state === "soon" ? "care" : "ok") + '">' + esc(i.state === "due" ? "Due" : i.state === "soon" ? "Soon" : "OK") + '</span></div><div class="s">' + esc(careEvery(g, c)) + " · " + esc(i.text) + (sh ? " · " + esc(sh.name) : "") + '</div></div><div class="care-actions"><button class="btn small' + (index ? " ghost" : "") + '" data-act="care-done" data-g="' + esc(g.id) + '" data-c="' + esc(c.id) + '">' + (index ? "Done" : "Log it done") + '</button><button class="link care-edit-link" data-act="care-edit" data-g="' + esc(g.id) + '" data-c="' + esc(c.id) + '">Edit</button>' + (sh && sh.phone ? telLink(sh.phone) : "") + "</div></div>"; }).join("") : '<div class="empty">No care tasks. Add one, e.g. "Lube chain every 150 mi".</div>');
     var fx = openFixes(g.id); if (fx.length) out.push("<h3>Fix list</h3>" + fx.map(function (f) { return '<div class="row"><div class="grow"><div class="t">' + esc(f.text) + '</div><div class="s">' + esc(fmtDate(f.date)) + (f.serious ? " · serious" : "") + '</div></div><button class="btn small" data-act="fix-done" data-id="' + f.id + '">Fixed</button></div>'; }).join(""));
     out.push('<h3>Setups by surface and conditions <span class="r"><button class="link" data-act="setup-edit" data-g="' + g.id + '">+ Add</button></span></h3>' + (g.setups.length ? g.setups.map(function (s) { return '<button class="row" style="width:100%;text-align:left;font:inherit" data-act="setup-edit" data-g="' + g.id + '" data-s="' + s.id + '"><div class="grow"><div class="t">' + esc(s.name) + '</div><div class="s">' + esc(s.value) + " · " + esc(setupWhen(s)) + '</div></div><span class="chev">›</span></button>'; }).join("") + '<p class="xs">Your numbers. The night-before checklist picks the setup that matches the forecast and surface.</p>' : '<div class="empty">No setups yet. e.g. "Mud: 28/30 psi" or "Turf: TF cleats".</div>'));
     out.push('<h3>Parts <span class="r"><button class="link" data-act="part-edit" data-g="' + g.id + '">+ Add</button></span></h3>' + (g.parts.length ? g.parts.map(function (x) { var pi = partInfo(g, x); return '<button class="row" style="width:100%;text-align:left;font:inherit" data-act="part-edit" data-g="' + g.id + '" data-p="' + x.id + '"><div class="grow"><div class="t">' + esc(x.name) + (pi.state !== "ok" ? ' <span class="chip ' + (pi.state === "due" ? "fix" : "care") + '">' + (pi.state === "due" ? "Replace" : "Soon") + "</span>" : "") + '</div><div class="s">' + esc(pi.text || "No limit set") + (x.note ? " · " + esc(x.note) : "") + '</div></div><span class="chev">›</span></button>'; }).join("") : '<div class="empty">No parts tracked.</div>'));

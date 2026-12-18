@@ -4,7 +4,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
 async function sample(page) {
   await page.goto('/');
   await page.getByRole('button', { name: /Explore a sample shed/ }).click();
-  await expect(page.getByRole('heading', { name: 'What matters now' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shed' })).toBeVisible();
 }
 
 async function workerReady(page) {
@@ -20,9 +20,16 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 768, height: 1024 
   test(`sample navigation fits ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await sample(page);
-    for (const [hash, marker] of [['today', 'What matters now'], ['hub', 'One calm place for the activity'], ['settings', 'Settings']]) {
+    for (const hash of ['today', 'hub', 'settings']) {
       await page.goto('/#/' + hash);
-      await expect(page.getByText(marker, { exact: false }).first()).toBeVisible();
+      if (hash === 'today') {
+        await expect(page).toHaveURL(/#\/shed$/);
+        await expect(page.locator('#title')).toHaveText('Shed');
+      } else if (hash === 'hub') {
+        await expect(page.locator('main').getByText('One calm place for the activity', { exact: false }).first()).toBeVisible();
+      } else {
+        await expect(page.locator('main').getByText('Look', { exact: true })).toBeVisible();
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
     }
   });
@@ -50,8 +57,9 @@ test('service worker serves a fresh navigation and shell assets offline', async 
   expect(cached.every(Boolean)).toBe(true);
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'What matters now' })).toBeVisible();
-  await page.getByRole('link', { name: 'Open hub' }).click();
+  await expect(page.getByRole('heading', { name: 'Shed' })).toBeVisible();
+  await page.getByRole('link', { name: 'More', exact: true }).click();
+  await page.getByRole('link', { name: /Activity links/ }).click();
   await expect(page.getByText('One calm place for the activity')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -88,7 +96,7 @@ test('installed shell cold-starts at the PWA URL offline with saved data and all
   const errors = [];
   cold.on('pageerror', error => errors.push(error.message));
   await cold.goto(manifest.start_url);
-  await expect(cold.getByRole('heading', { name: 'What matters now' })).toBeVisible();
+  await expect(cold.getByRole('heading', { name: 'Shed' })).toBeVisible();
   await cold.goto('/#/shed');
   await expect(cold.getByText('Offline readiness bike', { exact: true }).first()).toBeVisible();
   for (const icon of manifest.icons) {
@@ -280,12 +288,109 @@ test('person dialog supports keyboard focus, tab wrapping and Escape', async ({ 
   await expect(page).toHaveURL(/#\/shed$/);
 });
 
+test('#/today redirects to the Shed home screen', async ({ page }) => {
+  await sample(page);
+  await page.goto('/#/today');
+  await expect(page).toHaveURL(/#\/shed$/);
+  await expect(page.getByRole('heading', { name: 'Shed' })).toBeVisible();
+});
+
+test('gear rows show a photo or initial and one status control', async ({ page }) => {
+  await sample(page);
+  const row = page.locator('.gear-row').first();
+  await expect(row.locator('.gear-thumb')).toBeVisible();
+  await expect(row.locator('.gear-thumb')).toContainText(/[A-Z]/);
+  await expect(row.locator('.status-button')).toHaveCount(1);
+});
+
+test('Needs you appears for upcoming care and hides when the gear is clear', async ({ page }) => {
+  await sample(page);
+  const lent = page.locator('.needs-card').filter({ hasText: 'Floor pump lent to Dan' });
+  await expect(lent).toBeVisible();
+  await lent.getByRole('button', { name: 'Done' }).click();
+  await expect(lent).toHaveCount(0);
+  await page.evaluate(() => {
+    S.gear.forEach(g => { g.care = []; g.parts = []; g.life = null; g.mood = null; g.careFlag = null; g.chargeable = false; g.lent = null; });
+    S.stock = [];
+    S.shopping = [];
+    S.rentals = [];
+    S.fixes = [];
+    S.dismissed = {};
+    const g = S.gear.find(item => !item.gone);
+    g.care = [{ id: 'home-care', name: 'Lube chain', everyUse: 150, everyDays: null, lastUse: 0, lastDate: today() }];
+    g.meter = 135;
+    save();
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Needs you · 1' })).toBeVisible();
+  await expect(page.getByText('Lube chain', { exact: false }).first()).toBeVisible();
+  await expect(page.locator('.needs-you')).not.toContainText('undefined');
+  await page.getByRole('button', { name: 'Remind me' }).click();
+  await expect(page.getByRole('heading', { name: 'Needs you · 1' })).toBeHidden();
+  await page.evaluate(() => { S.gear.forEach(g => { g.care = []; }); S.dismissed = {}; save(); });
+  await page.reload();
+  await expect(page.locator('.needs-you')).toHaveCount(0);
+});
+
+test('care due soon sets the item status to Needs care', async ({ page }) => {
+  await sample(page);
+  const id = await page.evaluate(() => {
+    const g = S.gear.find(item => !item.gone && !item.chargeable);
+    g.mood = null;
+    g.care = [{ id: 'soon-care', name: 'Lube chain', everyUse: 150, everyDays: null, lastUse: 0, lastDate: today() }];
+    g.meter = 135;
+    save();
+    return g.id;
+  });
+  await page.goto('/#/gear/' + id);
+  await expect(page.locator('.status-pill')).toHaveText('Needs care');
+  await expect(page.locator('.status-dial.care')).toBeVisible();
+  await expect(page.getByText('Next up: Lube chain', { exact: false })).toBeVisible();
+  await expect(page.getByText('Ready to go', { exact: true })).toHaveCount(0);
+});
+
+test('Plan has no Plus or Pro labels by default and alpha tools stay in Settings', async ({ page }) => {
+  await sample(page);
+  await page.goto('/#/plan');
+  await expect(page.locator('[data-alpha-tier-label], .gb-tier-mark, .gb-tier-switch, #alphaLensButton')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText(/\b(?:Plus|Pro)\b/);
+  await page.goto('/#/settings');
+  await expect(page.getByRole('heading', { name: 'Alpha tools' })).toBeVisible();
+});
+
+test('Shed, Plan and gear detail do not overflow at 320, 768 or 1440 pixels', async ({ page }) => {
+  await sample(page);
+  const id = await page.evaluate(() => S.gear.find(g => !g.chargeable).id);
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const route of ['/shed', '/plan', '/gear/' + id]) {
+      await page.goto('/#' + route);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
+test('the centred add button opens a sheet and Escape closes it', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await sample(page);
+  const center = await page.locator('#nav-add').evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return rect.left + rect.width / 2;
+  });
+  expect(Math.abs(center - 160)).toBeLessThanOrEqual(1);
+  await page.getByRole('button', { name: 'Add something' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
 test('mood dialog wraps focus from the selected radio', async ({ page }) => {
   await sample(page);
   const gearId = await page.evaluate(() => S.gear[0].id);
   await page.goto('/#/gear/' + gearId);
   await page.locator('[data-act="mood-open"]').click();
-  const dialog = page.getByRole('dialog', { name: /'s mood/ });
+  const dialog = page.getByRole('dialog', { name: /'s status/ });
   const radios = dialog.getByRole('radio');
   await expect(radios.first()).toBeFocused();
   await page.keyboard.press('ArrowDown');
