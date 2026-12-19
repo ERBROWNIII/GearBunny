@@ -1,8 +1,8 @@
 /* Gear Bunny offline support, share target and notification taps · build 2026-12-12e */
 var CACHE = "gearbunny-2026-12-12e";
 var V = "?v=2026-12-12e";
-var SHELL = ["/", "/index.html", "/app.css" + V, "/manifest.webmanifest", "/favicon.ico", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-192.png", "/icons/maskable-512.png", "/icons/apple-touch-icon.png", "/icons/favicon-48.png", "/icons/monochrome-96.png", "/alpha-lab.css" + V, "/alpha-lab.js" + V, "/gear-refine.css" + V, "/gear-refine.js" + V, "/activity-hub.css" + V, "/activity-hub.js" + V, "/gb-consolidated.css" + V, "/gb-consolidated-core.js" + V, "/gb-consolidated.js" + V]
-  .concat(["icons", "core", "comms", "coldwater", "road", "lights", "charge", "routes", "sample", "ui", "screens", "screens2", "actions"].map(function (n) { return "/js/" + n + ".js" + V; }));
+var SHELL = ["/", "/index.html", "/app.css" + V, "/app-lock.css" + V, "/manifest.webmanifest", "/favicon.ico", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-192.png", "/icons/maskable-512.png", "/icons/apple-touch-icon.png", "/icons/favicon-48.png", "/icons/monochrome-96.png", "/alpha-lab.css" + V, "/alpha-lab.js" + V, "/gear-refine.css" + V, "/gear-refine.js" + V, "/activity-hub.css" + V, "/activity-hub.js" + V, "/gb-consolidated.css" + V, "/gb-consolidated-core.js" + V, "/gb-consolidated.js" + V]
+  .concat(["icons", "core", "comms", "coldwater", "road", "lights", "charge", "routes", "sample", "ui", "screens", "screens2", "app-lock", "actions"].map(function (n) { return "/js/" + n + ".js" + V; }));
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
