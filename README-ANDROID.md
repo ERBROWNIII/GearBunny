@@ -9,8 +9,9 @@ and reviewed `native/` overlays.
 ## Reproduce
 
 Use Node **24.16.0**, **Temurin JDK 21**, Android compile platform **36**, build-tools
-**36.0.0**, and Python 3. The target SDK remains **35**. The GitHub Actions workflow installs these; no local
-Android SDK is required to request a CI build.
+**36.0.0**, and Python 3. The target SDK remains **35** and the minimum supported
+Android version is **7.0 (API 24)**. The GitHub Actions workflow installs these;
+no local Android SDK is required to request a CI build.
 
 ```sh
 npm ci

@@ -26,6 +26,7 @@ export async function applyNative(android) {
   let versions = await fs.readFile(variables, 'utf8');
   for (const [key, value] of Object.entries({
     compileSdkVersion: '36',
+    minSdkVersion: '24',
     androidxAppCompatVersion: "'1.8.0'",
     androidxCoordinatorLayoutVersion: "'1.4.0'",
     coreSplashScreenVersion: "'1.2.0'"
