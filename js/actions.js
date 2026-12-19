@@ -297,6 +297,7 @@ ACTS.erase = function () {
   Promise.all(tasks).then(function () {
     var keys = []; for (var i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
     keys.forEach(function (k) { if (k === STORE_KEY || k.indexOf(STORE_KEY + "_") === 0 || k.indexOf("go_bunnies_gear_") === 0 || k.indexOf("go_bunnies_alpha_gear_") === 0) localStorage.removeItem(k); });
+    if (window.APP_LOCK && APP_LOCK.clear) APP_LOCK.clear();
     if (window.BunnyAlpha && BunnyAlpha.clear) BunnyAlpha.clear();
     PDB = null; S = blankState(); WIZ = null;
     if (!save()) throw new Error("This device could not finish erasing its saved records.");
@@ -335,6 +336,8 @@ function readShareTarget() { try { var q = new URLSearchParams(location.search);
 /* ---------- start-up ---------- */
 function init() {
   load(); applyTheme();
+  window.__APP_LOCK_AFTER_UNLOCK = function () { if (!readShareTarget()) route(); };
+  var appLockActive = window.APP_LOCK && APP_LOCK.initialize();
   $$("[data-ic]").forEach(function (el) { el.innerHTML = svgIcon(el.getAttribute("data-ic"), 24); }); var fab = $("#fab"); if (fab) fab.innerHTML = svgIcon("plus", 28);
   document.addEventListener("click", function (e) { var el = e.target.closest("[data-act]"); if (!el) return; if (el.tagName === "INPUT" && el.type === "checkbox") return; var fn = ACTS[el.dataset.act]; if (!fn) return; if (el.tagName === "A" || el.tagName === "BUTTON" || el.tagName === "svg" || el.tagName === "SVG") e.preventDefault(); try { fn(el, e); } catch (err) { console.error(err); toast("Something went wrong: " + err.message); } });
   document.addEventListener("change", function (e) { var el = e.target; if (el.matches && el.matches('input[type=checkbox][data-act]')) { var fn = ACTS[el.dataset.act]; if (fn) fn(el, e); return; } if (el.id === "filepick" && el.files && el.files[0] && PICK) { PICK(el.files[0]); return; } if (el.dataset && el.dataset.chg === "send-src") { SEND.to = el.value; SEND.people = recipients(el.value); $("#sendppl").innerHTML = sendPeopleHtml(SEND.people); } });
@@ -343,7 +346,7 @@ function init() {
   window.addEventListener("hashchange", route);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { checkReminders(); if (S.live && CUR.name === "go") { wakeLock(); gpsStart(); } } });
   try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) {}
-  if (!readShareTarget()) route();
+  if (!appLockActive && !readShareTarget()) route();
   setInterval(checkReminders, 60000); setTimeout(checkReminders, 3000);
   if ("serviceWorker" in navigator && location.protocol !== "file:") { navigator.serviceWorker.register("sw.js").catch(function (error) { console.error("Gear Bunny offline setup failed", error); toast("Offline setup failed. Reconnect and reload before going offline."); }); navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.go) go(e.data.go); }); }
 }

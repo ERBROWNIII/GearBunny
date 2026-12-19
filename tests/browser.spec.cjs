@@ -35,6 +35,21 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 768, height: 1024 
   });
 }
 
+test('bottom navigation clears a bottom-right hosting badge', async ({ page }) => {
+  await sample(page);
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 740 });
+    const overlaps = await page.locator('#nav a, #nav button').evaluateAll((controls) => {
+      const badge = { left: innerWidth - 160, top: innerHeight - 48 };
+      return controls.filter(control => {
+        const rect = control.getBoundingClientRect();
+        return rect.right > badge.left && rect.bottom > badge.top;
+      }).map(control => control.textContent.trim() || control.getAttribute('aria-label'));
+    });
+    expect(overlaps, `${width}px`).toEqual([]);
+  }
+});
+
 test('onboarding has no serious or critical accessibility violations', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: /Explore a sample shed/ })).toBeVisible();

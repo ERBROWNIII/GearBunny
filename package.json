@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node scripts/build.cjs",
     "preview": "node scripts/preview.cjs",
-    "test": "node tests/run-offline.cjs && node tests/consolidated-ui-smoke.cjs . && node tests/review-regressions.cjs",
+    "test": "node tests/run-offline.cjs && node --test tests/app-lock.spec.cjs && node tests/apps-shortcuts.spec.cjs && node tests/consolidated-ui-smoke.cjs . && node tests/review-regressions.cjs",
     "test:build": "npm run build && node --test tests/build.spec.cjs",
     "test:browser": "playwright test",
     "test:android": "node --test tests/android/*.test.cjs",

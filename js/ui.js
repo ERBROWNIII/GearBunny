@@ -153,7 +153,7 @@ var NAVKEY = { today: "shed", kid: "shed", shed: "shed", needs: "shed", gear: "s
 function route() {
   if (!S) load(); TIMERS.forEach(function (t) { clearInterval(t); }); TIMERS = []; closeSheet();
   var h = (location.hash || "#/shed").replace(/^#\/?/, ""), parts = h.split("/").map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }), name = parts[0] || "shed", args = parts.slice(1);
-  if (!S.setupDone && ["welcome", "join", "signal", "settings", "backup"].indexOf(name) < 0) { name = "welcome"; args = []; }
+  if (!S.setupDone && ["welcome", "join", "signal", "settings", "backup", "yourapps"].indexOf(name) < 0) { name = "welcome"; args = []; }
   if (name === "today") { location.replace("#/shed"); return; }
   if (name === "shed" && isKidMode()) name = "kid";
   var fn = SCREENS[name] || SCREENS.shed; CUR = { name: name, args: args };

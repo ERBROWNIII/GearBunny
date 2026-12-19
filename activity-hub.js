@@ -26,6 +26,73 @@
     return S.activityHub;
   }
   function cleanUrl(v) { if (typeof safeExternalUrl === "function") return safeExternalUrl(v); v = String(v || "").trim(); if (!v || /^(?:javascript|vbscript|data|file|blob|filesystem|about):/i.test(v)) return ""; return /^[a-z][a-z0-9+.-]*:/i.test(v) ? v : ""; }
+  var APP_CATEGORIES = [
+    { id: "ride", name: "Ride / training", apps: [["strava", "Strava", "https://www.strava.com/"], ["wahoo", "Wahoo", "https://www.wahoofitness.com/fitness-apps"], ["garmin", "Garmin Connect", "https://connect.garmin.com/modern/"], ["komoot", "Komoot", "https://www.komoot.com/"], ["ridewithgps", "Ride with GPS", "https://ridewithgps.com/"], ["zwift", "Zwift", "https://www.zwift.com/"], ["trainerroad", "TrainerRoad", "https://www.trainerroad.com/"]] },
+    { id: "navigation", name: "Navigation", apps: [["googlemaps", "Google Maps", "https://maps.google.com/"], ["komoot", "Komoot", "https://www.komoot.com/"], ["ridewithgps", "Ride with GPS", "https://ridewithgps.com/"]] },
+    { id: "weather", name: "Weather", apps: [["nws", "National Weather Service", "https://www.weather.gov/"], ["openmeteo", "Open-Meteo", "https://open-meteo.com/"]] },
+    { id: "music", name: "Music", apps: [["spotify", "Spotify", "https://open.spotify.com/"], ["applemusic", "Apple Music", "https://music.apple.com/"]] },
+    { id: "messages", name: "Messages", apps: [["whatsapp", "WhatsApp", "https://www.whatsapp.com/"], ["signal", "Signal", "https://signal.org/"]] }
+  ];
+  function httpsUrl(value) {
+    try { var u = new URL(String(value || "").trim()); return u.protocol === "https:" && u.hostname && !u.username && !u.password ? u.href : ""; } catch (e) { return ""; }
+  }
+  function appChoices() { var value = hub().yourApps; return value && typeof value === "object" && !Array.isArray(value) ? value : {}; }
+  function appChoice(category) {
+    var choices = appChoices();
+    return Object.prototype.hasOwnProperty.call(choices, category.id) ? choices[category.id] : (category.id === "ride" ? { id: "strava" } : {});
+  }
+  function selectedApp(category) {
+    var choice = appChoice(category); if (!choice || typeof choice !== "object") return null;
+    if (choice.id === "custom") {
+      var name = typeof choice.name === "string" ? choice.name.trim() : "", url = httpsUrl(choice.url);
+      return name && url ? { name: name, url: url } : null;
+    }
+    var app = category.apps.filter(function (x) { return x[0] === choice.id; })[0];
+    return app ? { name: app[1], url: app[2] } : null;
+  }
+  function appLink(category, cls) {
+    var app = selectedApp(category);
+    return app ? '<a class="' + cls + '" href="' + esc(app.url) + '" target="_blank" rel="noopener noreferrer">Open ' + esc(app.name) + ' ↗</a>' : "";
+  }
+  SCREENS.yourapps = function () {
+    return { title: "Your apps", back: "#/settings", body: '<p class="s">Gear Bunny opens your apps; it doesn&#39;t read your data.</p><form data-form="your-apps">' +
+      APP_CATEGORIES.map(function (category) {
+        var saved = appChoice(category) || {}, options = [["", "None"]].concat(category.apps.map(function (x) { return [x[0], x[1]]; }), [["custom", "Custom HTTPS link"]]);
+        return '<fieldset><legend>' + esc(category.name) + '</legend>' + sel(category.id, "Choose an app", options, saved.id || "") +
+          inp(category.id + "_name", "Custom name", saved.name || "", "text", 'maxlength="100"') +
+          inp(category.id + "_url", "Custom HTTPS URL", saved.url || "", "url", 'placeholder="https://"') + appLink(category, "btn small ghost") + '</fieldset>';
+      }).join("") + '<button class="btn wide">Save app choices</button></form>' };
+  };
+  FORMS["your-apps"] = function (d) {
+    var next = {}, error = "";
+    APP_CATEGORIES.forEach(function (category) {
+      var id = d[category.id] || "";
+      if (!id) { next[category.id] = { id: "" }; return; }
+      if (id === "custom") {
+        var name = String(d[category.id + "_name"] || "").trim(), url = httpsUrl(d[category.id + "_url"]);
+        if (!name || name.length > 100 || !url) { error = "Enter a name and a valid HTTPS URL for " + category.name + "."; return; }
+        next[category.id] = { id: id, name: name, url: url };
+      } else if (category.apps.some(function (x) { return x[0] === id; })) next[category.id] = { id: id };
+      else error = "Choose a valid app for " + category.name + ".";
+    });
+    if (error) { toast(error); return; }
+    var h = hub(), previous = h.yourApps; h.yourApps = next;
+    if (!save()) { h.yourApps = previous; toast("App choices could not be saved on this device."); return; }
+    toast("App choices saved"); go("#/yourapps");
+  };
+  function addAppsEntry(name) {
+    var original = SCREENS[name]; if (!original) return;
+    SCREENS[name] = function () { var r = original.apply(this, arguments); r.body = '<a class="row" href="#/yourapps"><div class="grow"><div class="t">Your apps</div><div class="s">Choose shortcuts for activities, navigation, weather, music and messages</div></div><span class="chev">›</span></a>' + r.body; return r; };
+  }
+  addAppsEntry("settings"); addAppsEntry("plan");
+  ["prep", "go"].forEach(function (name) {
+    var original = SCREENS[name]; if (!original) return;
+    SCREENS[name] = function () {
+      var r = original.apply(this, arguments);
+      if (act(arguments[0])) { var link = appLink(APP_CATEGORIES[0], "btn ghost"); if (link) r.body = '<div class="btns">' + link + '</div>' + r.body; }
+      return r;
+    };
+  });
   function urlFor(x) { return cleanUrl(hub().links[x.id]) || x.url; }
   function launchCard(x) {
     return '<a class="hub-launch" href="' + esc(urlFor(x)) + '" target="_blank" rel="noopener noreferrer" aria-description="Opens another app or website"><span class="hub-launch-mark" aria-hidden="true">↗</span><span><b>' + esc(x.name) + '</b><small>' + esc(x.detail) + '</small></span></a>';

@@ -3,6 +3,10 @@ GearBunny is part of the Go Bunnies family.
 
 A personal gear, maintenance, and activity companion.
 
+Choose shortcuts under Settings or Plan → Your apps. The selected ride app
+opens from night-before preparation and the Go session; shortcuts open the
+other service and do not read its data. Custom shortcuts require an HTTPS URL.
+
 Development principles
 Premium, accessible UX/UI
 Standard, Plus, and Pro experiences

@@ -151,7 +151,7 @@ legend{font-size:13px;font-weight:800;color:var(--mute);padding:0 6px}
 .group h4 span{color:var(--mute);font-weight:600;letter-spacing:0}
 .kv{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.kv span:first-child{flex:0 0 38%;color:var(--mute)}
 details.more{margin:8px 0}details.more summary{cursor:pointer;color:var(--mute);padding:6px 0;font-weight:600}
-nav.bottom{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:stretch;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:stretch;background:var(--card);border-top:1px solid var(--line);padding-bottom:calc(48px + env(safe-area-inset-bottom));z-index:6}
 nav.bottom a{flex:1;text-align:center;padding:8px 0 10px;text-decoration:none;color:var(--mute);font-size:12px;font-weight:600}
 nav.bottom a b{display:block;font-size:20px;line-height:1.2}
 nav.bottom a.on{color:var(--ink)}
