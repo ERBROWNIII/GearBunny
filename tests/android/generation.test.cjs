@@ -50,10 +50,16 @@ test('native generation is idempotent and confines signing to configured release
       await fs.copyFile(path.join(root, 'android', file), path.join(destination, file));
     }
     const originalGradle = await fs.readFile(path.join(destination, 'app/build.gradle'), 'utf8');
+    const legacy = path.join(destination, 'app/src/main/res/drawable-v24');
+    await fs.mkdir(legacy, { recursive: true });
+    await fs.writeFile(path.join(legacy, 'gb_legacy_probe.xml'), '<shape xmlns:android="http://schemas.android.com/apk/res/android" />\n');
     await applyNative(destination);
     const first = await files(destination);
     assert.match(first['variables.gradle'].toString(), /minSdkVersion\s*=\s*24/);
     assert.match(first['variables.gradle'].toString(), /androidxCoordinatorLayoutVersion\s*=\s*'1\.4\.0'/);
+    const obsoleteFolders = Object.keys(first).filter(name => /^app\/src\/main\/res\/[^/]+-v(\d+)\//.test(name) && Number(name.match(/-v(\d+)\//)[1]) <= 24);
+    assert.deepEqual(obsoleteFolders, [], 'resource folders at or below minSdk 24 must be merged (lint ObsoleteSdkInt)');
+    assert.ok(first['app/src/main/res/drawable/gb_legacy_probe.xml'], 'drawable-v24 resources must be kept in drawable');
     await applyNative(destination);
     assert.deepEqual(await files(destination), first);
     assert.equal(first['app/build.gradle'].toString().split('// gearbunny:quality')[0], originalGradle.split('// gearbunny:quality')[0]);
