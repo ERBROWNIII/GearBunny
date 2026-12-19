@@ -81,10 +81,17 @@ contents (including caches sharing the `gearbunny-` prefix), local records,
 and encrypted wallet records/configuration remain intact. Activation snapshots
 use a same-origin non-app document so forecast/reminder saves cannot race the
 byte-for-byte comparisons; a delayed-forecast regression guards that isolation.
-These are automated Chromium checks, not the
-physical-device and assistive-technology release matrix. This repository has
-no Android project to compile; Android compilation remains a release gate.
-GitHub branch protection must separately require the workflow's `web` check.
+These are automated Chromium checks, not the physical-device and
+assistive-technology release matrix. GitHub branch protection must separately
+require the workflow's `web` and Android `android` checks.
+
+## Android debug review
+
+See [README-ANDROID.md](README-ANDROID.md) for the reproducible Capacitor build,
+native integrations, security boundaries, and remaining device gates. The
+Android workflow uses Temurin JDK 21 and SDK 36, runs lint and native unit tests,
+and retains a debug APK for seven days. A separate main/manual job can build a
+signed release APK; it does not publish to a store, deploy, or merge.
 
 ## Hosting
 

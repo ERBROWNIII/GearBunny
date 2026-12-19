@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cordova loads config by name; LocalNotifications resolves its configured icon by name. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@xml/config,@drawable/ic_stat_gb" />
