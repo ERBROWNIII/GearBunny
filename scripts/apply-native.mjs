@@ -5,6 +5,7 @@ import sharp from 'sharp';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = 'app/gobunny/gearbunny';
+const MIN_SDK = 24;
 
 export async function applyNative(android) {
   const main = path.join(android, 'app/src/main');
@@ -17,6 +18,22 @@ export async function applyNative(android) {
   for (const file of ['layout/activity_main.xml', 'drawable/ic_launcher_background.xml', 'drawable-v24/ic_launcher_foreground.xml']) {
     await fs.rm(path.join(main, 'res', file), { force: true });
   }
+  // minSdk 24 makes -v24 and lower resource qualifiers obsolete (lint ObsoleteSdkInt).
+  // Fold them into their base folder (newer qualifier wins, as on every supported device) and remove them.
+  const obsolete = (await fs.readdir(path.join(main, 'res')))
+    .map(entry => [entry, /^(.+)-v(\d+)$/.exec(entry)])
+    .filter(([, match]) => match && Number(match[2]) <= MIN_SDK)
+    .sort((a, b) => Number(a[1][2]) - Number(b[1][2]));
+  for (const [entry, match] of obsolete) {
+    if (match[1].startsWith('values')) {
+      for (const file of await fs.readdir(path.join(main, 'res', entry))) {
+        const clash = await fs.access(path.join(main, 'res', match[1], file)).then(() => true, () => false);
+        if (clash) throw new Error(`Review obsolete resource values: ${entry}/${file}`);
+      }
+    }
+    await fs.cp(path.join(main, 'res', entry), path.join(main, 'res', match[1]), { recursive: true, force: true });
+    await fs.rm(path.join(main, 'res', entry), { recursive: true, force: true });
+  }
   for (const entry of await fs.readdir(path.join(main, 'res'))) {
     if (/^drawable(?:-(?:land|port))?(?:-(?:mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi))?$/.test(entry)) {
       await fs.rm(path.join(main, 'res', entry, 'splash.png'), { force: true });
@@ -26,7 +43,7 @@ export async function applyNative(android) {
   let versions = await fs.readFile(variables, 'utf8');
   for (const [key, value] of Object.entries({
     compileSdkVersion: '36',
-    minSdkVersion: '24',
+    minSdkVersion: String(MIN_SDK),
     androidxAppCompatVersion: "'1.8.0'",
     androidxCoordinatorLayoutVersion: "'1.4.0'",
     coreSplashScreenVersion: "'1.2.0'"
